@@ -1,0 +1,203 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   Theme System - Based on notion-theme
+   https://github.com/royc01/notion-theme
+   ============================================ */
+
+/* Light Theme (默认浅色) */
+[data-theme="light"] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f6f3;
+  --bg-tertiary: #f1f5f9;
+  --bg-card: #ffffff;
+  --bg-hover: #f1f5f9;
+  --bg-modal: #ffffff;
+  --bg-input: #f8fafc;
+  --border-color: #e2e8f0;
+  --border-focus: #c7d2fe;
+  --text-primary: #1e293b;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  --text-inverse: #ffffff;
+  --accent-primary: #4f46e5;
+  --accent-secondary: #7c3aed;
+  --accent-tertiary: #ec4899;
+  --accent-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #ec4899 100%);
+  --accent-hover: #4338ca;
+  --shadow-color: rgba(0, 0, 0, 0.1);
+  --shadow-lg: rgba(0, 0, 0, 0.15);
+  --hint-bg: #eef2ff;
+  --hint-border: #c7d2fe;
+  --hint-text: #4338ca;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --danger-text: #dc2626;
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
+  --success-text: #16a34a;
+}
+
+/* Dark Theme (默认深色) */
+[data-theme="dark"] {
+  --bg-primary: #0f172a;
+  --bg-secondary: #1e293b;
+  --bg-tertiary: #334155;
+  --bg-card: #1e293b;
+  --bg-hover: #334155;
+  --bg-modal: #1e293b;
+  --bg-input: #334155;
+  --border-color: #334155;
+  --border-focus: #4f46e5;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #64748b;
+  --text-inverse: #0f172a;
+  --accent-primary: #6366f1;
+  --accent-secondary: #8b5cf6;
+  --accent-tertiary: #a855f7;
+  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+  --accent-hover: #818cf8;
+  --shadow-color: rgba(0, 0, 0, 0.3);
+  --shadow-lg: rgba(0, 0, 0, 0.5);
+  --hint-bg: rgba(99, 102, 241, 0.2);
+  --hint-border: #4f46e5;
+  --hint-text: #a5b4fc;
+  --danger-bg: rgba(239, 68, 68, 0.2);
+  --danger-border: #7f1d1d;
+  --danger-text: #f87171;
+  --success-bg: rgba(34, 197, 94, 0.2);
+  --success-border: #166534;
+  --success-text: #4ade80;
+}
+
+/* Salt Theme (护眼浅色 - 海洋绿) */
+[data-theme="salt"] {
+  --bg-primary: #eaf2f2;
+  --bg-secondary: #e0ebea;
+  --bg-tertiary: #d5e4e3;
+  --bg-card: #ffffff;
+  --bg-hover: #d5e4e3;
+  --bg-modal: #ffffff;
+  --bg-input: #e8f4f4;
+  --border-color: #c5d9d8;
+  --border-focus: #7eb8b5;
+  --text-primary: #2d4a47;
+  --text-secondary: #4a6361;
+  --text-muted: #7a9492;
+  --text-inverse: #ffffff;
+  --accent-primary: #5b9c99;
+  --accent-secondary: #4a8a87;
+  --accent-tertiary: #3d7875;
+  --accent-gradient: linear-gradient(135deg, #5b9c99 0%, #4a8a87 50%, #3d7875 100%);
+  --accent-hover: #4a8a87;
+  --shadow-color: rgba(45, 74, 71, 0.1);
+  --shadow-lg: rgba(45, 74, 71, 0.15);
+  --hint-bg: #d0e8e7;
+  --hint-border: #7eb8b5;
+  --hint-text: #2d4a47;
+  --danger-bg: #f8e8e8;
+  --danger-border: #e8c5c5;
+  --danger-text: #b85c5c;
+  --success-bg: #e8f4e8;
+  --success-border: #b8d8b8;
+  --success-text: #5c9e5c;
+}
+
+/* Sugar Theme (护眼彩色 - 米色底) */
+[data-theme="sugar"] {
+  --bg-primary: #f9f8f5;
+  --bg-secondary: #f2f0eb;
+  --bg-tertiary: #ebe8e1;
+  --bg-card: #ffffff;
+  --bg-hover: #ebe8e1;
+  --bg-modal: #ffffff;
+  --bg-input: #f5f3ee;
+  --border-color: #ddd9d0;
+  --border-focus: #ea556b;
+  --text-primary: #3d3a35;
+  --text-secondary: #5a5650;
+  --text-muted: #8a8680;
+  --text-inverse: #ffffff;
+  --accent-primary: #ea556b;
+  --accent-secondary: #f4797d;
+  --accent-tertiary: #ffb347;
+  --accent-gradient: linear-gradient(135deg, #ea556b 0%, #f4797d 50%, #ffb347 100%);
+  --accent-hover: #d64a5f;
+  --shadow-color: rgba(61, 58, 53, 0.1);
+  --shadow-lg: rgba(61, 58, 53, 0.15);
+  --hint-bg: #ffe8ec;
+  --hint-border: #f5a3b0;
+  --hint-text: #c4254a;
+  --danger-bg: #ffe8e8;
+  --danger-border: #f5b8b8;
+  --danger-text: #d63050;
+  --success-bg: #e8f4e8;
+  --success-border: #b8d8b8;
+  --success-text: #5c9e5c;
+}
+
+/* Vinegar Theme (深黑 - 纯黑深色) */
+[data-theme="vinegar"] {
+  --bg-primary: #1a1a1a;
+  --bg-secondary: #222222;
+  --bg-tertiary: #2d2d2d;
+  --bg-card: #222222;
+  --bg-hover: #2d2d2d;
+  --bg-modal: #222222;
+  --bg-input: #2d2d2d;
+  --border-color: #3a3a3a;
+  --border-focus: #5a5a5a;
+  --text-primary: #e8e8e8;
+  --text-secondary: #b8b8b8;
+  --text-muted: #6a6a6a;
+  --text-inverse: #1a1a1a;
+  --accent-primary: #6a9a6a;
+  --accent-secondary: #8aba8a;
+  --accent-tertiary: #aadaaa;
+  --accent-gradient: linear-gradient(135deg, #6a9a6a 0%, #8aba8a 50%, #aadaaa 100%);
+  --accent-hover: #7aaa7a;
+  --shadow-color: rgba(0, 0, 0, 0.5);
+  --shadow-lg: rgba(0, 0, 0, 0.7);
+  --hint-bg: rgba(106, 154, 106, 0.2);
+  --hint-border: #5a8a5a;
+  --hint-text: #aadaaa;
+  --danger-bg: rgba(200, 80, 80, 0.2);
+  --danger-border: #8a3a3a;
+  --danger-text: #f0a0a0;
+  --success-bg: rgba(106, 180, 106, 0.2);
+  --success-border: #4a8a4a;
+  --success-text: #aadaaa;
+}
+
+/* Base styles using CSS variables */
+:root {
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
