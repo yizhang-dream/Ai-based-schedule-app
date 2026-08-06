@@ -1,0 +1,32 @@
+# dependencies
+node_modules/
+
+# next.js build output
+.next/
+
+# environment variables
+.env
+.env*.local
+
+# test scripts (may contain local config)
+test-*.mjs
+
+# logs
+*.log
+
+# macOS
+.DS_Store
+
+# claude
+.claude
+
+# local rule backups
+data/rule-backups
+
+# server sync storage (single-user local data)
+data/sync
+dist-electron/
+
+# auth storage (accounts, verification tokens)
+data/auth
+.zcode/

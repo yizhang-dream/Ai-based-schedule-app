@@ -1,0 +1,935 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   Theme System — "Inkstone" Design Language
+   Three refined palettes with distinct character
+   ============================================ */
+
+/* Salt — "Sage Garden" — Forest sage / amber gold / terracotta clay */
+[data-theme="salt"] {
+  /* 符号系统：方章/石板（庭院印章语义） */
+  --marker-radius: 0.25rem;
+  --marker-clip: none;
+  --bg-primary: #f2f4ee;
+  --bg-secondary: #e8ebe2;
+  --bg-tertiary: #dce0d4;
+  --bg-card: #ffffff;
+  --bg-hover: #e4e8dc;
+  --bg-modal: #ffffff;
+  --bg-input: #edf0e8;
+  --border-color: #c8d0bc;
+  --border-focus: #5a7a48;
+  --text-primary: #2a3224;
+  --text-secondary: #4e5a44;
+  --text-muted: #8a9680;
+  --text-inverse: #ffffff;
+  --accent-primary: #5a7a48;
+  --accent-secondary: #c49a3c;
+  --accent-tertiary: #b86848;
+  --accent-gradient: linear-gradient(135deg, #5a7a48 0%, #6b8c56 100%);
+  --accent-secondary-gradient: linear-gradient(135deg, #c49a3c 0%, #d4aa4c 100%);
+  --accent-tertiary-gradient: linear-gradient(135deg, #b86848 0%, #c87858 100%);
+  --accent-hover: #4e6e3e;
+  --accent-soft: rgba(90, 122, 72, 0.08);
+  --accent-soft-border: rgba(90, 122, 72, 0.18);
+  --shadow-color: rgba(42, 50, 36, 0.06);
+  --shadow-lg: rgba(42, 50, 36, 0.10);
+  --shadow-card: 0 1px 3px rgba(42, 50, 36, 0.04), 0 6px 16px rgba(42, 50, 36, 0.03);
+  --shadow-card-hover: 0 2px 8px rgba(42, 50, 36, 0.06), 0 12px 28px rgba(42, 50, 36, 0.05);
+  --hint-bg: rgba(196, 154, 60, 0.08);
+  --hint-border: rgba(196, 154, 60, 0.25);
+  --hint-text: #7a6220;
+  --danger-bg: #f8eeee;
+  --danger-border: #e8c0c0;
+  --danger-text: #b04040;
+  --success-bg: #eef5ec;
+  --success-border: #a8d0a0;
+  --success-text: #3d7a30;
+  --schedule-line: #c8d0bc;
+}
+
+/* Sugar — "Blush" — Rose mauve / warm coral / dusty plum */
+[data-theme="sugar"] {
+  /* 符号系统：棉花糖 Q 弹形（不规则 blob 圆角，捏一下会变形的活物感） */
+  --marker-radius: 45% 55% 52% 48% / 55% 45% 52% 48%;
+  --marker-clip: none;
+  --bg-primary: #f6f2f0;
+  --bg-secondary: #ede6e2;
+  --bg-tertiary: #e2d9d4;
+  --bg-card: #ffffff;
+  --bg-hover: #e8e0da;
+  --bg-modal: #ffffff;
+  --bg-input: #f2ece8;
+  --border-color: #d8cdc6;
+  --border-focus: #b86878;
+  --text-primary: #302428;
+  --text-secondary: #6a5458;
+  --text-muted: #a0888c;
+  --text-inverse: #ffffff;
+  --accent-primary: #b86878;
+  --accent-secondary: #d48860;
+  --accent-tertiary: #8860a0;
+  --accent-gradient: linear-gradient(135deg, #b86878 0%, #c87888 100%);
+  --accent-secondary-gradient: linear-gradient(135deg, #d48860 0%, #e49870 100%);
+  --accent-tertiary-gradient: linear-gradient(135deg, #8860a0 0%, #9870b0 100%);
+  --accent-hover: #a85c6c;
+  --accent-soft: rgba(184, 104, 120, 0.08);
+  --accent-soft-border: rgba(184, 104, 120, 0.18);
+  --shadow-color: rgba(48, 36, 40, 0.06);
+  --shadow-lg: rgba(48, 36, 40, 0.10);
+  --shadow-card: 0 1px 3px rgba(48, 36, 40, 0.04), 0 6px 16px rgba(48, 36, 40, 0.03);
+  --shadow-card-hover: 0 2px 8px rgba(48, 36, 40, 0.06), 0 12px 28px rgba(48, 36, 40, 0.05);
+  --hint-bg: rgba(212, 136, 96, 0.08);
+  --hint-border: rgba(212, 136, 96, 0.25);
+  --hint-text: #8a5a30;
+  --danger-bg: #fdf0f0;
+  --danger-border: #f0c0c0;
+  --danger-text: #c53030;
+  --success-bg: #f0f8f0;
+  --success-border: #b8ddb8;
+  --success-text: #3d7a3d;
+  --schedule-line: #d8cdc6;
+}
+
+/* Vinegar — "Obsidian" — Teal / amber / rose-gold */
+[data-theme="vinegar"] {
+  /* 符号系统：终端六角切角（芯片/数据标签语义；方形勾选与长条徽章通吃） */
+  --marker-radius: 0;
+  --marker-clip: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  --bg-primary: #0e0e10;
+  --bg-secondary: #16161a;
+  --bg-tertiary: #1e1e24;
+  --bg-card: #18181e;
+  --bg-hover: #222228;
+  --bg-modal: #18181e;
+  --bg-input: #1e1e24;
+  --border-color: #2a2a34;
+  --border-focus: #4a9a8a;
+  --text-primary: #e2e0de;
+  --text-secondary: #a0a0a4;
+  --text-muted: #606068;
+  --text-inverse: #0e0e10;
+  --accent-primary: #4a9a8a;
+  --accent-secondary: #d4a040;
+  --accent-tertiary: #c87878;
+  --accent-gradient: linear-gradient(135deg, #4a9a8a 0%, #5aaa9a 100%);
+  --accent-secondary-gradient: linear-gradient(135deg, #d4a040 0%, #e4b050 100%);
+  --accent-tertiary-gradient: linear-gradient(135deg, #c87878 0%, #d88888 100%);
+  --accent-hover: #409080;
+  --accent-soft: rgba(74, 154, 138, 0.10);
+  --accent-soft-border: rgba(74, 154, 138, 0.22);
+  --shadow-color: rgba(0, 0, 0, 0.4);
+  --shadow-lg: rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.2);
+  --shadow-card-hover: 0 2px 8px rgba(0, 0, 0, 0.4), 0 12px 28px rgba(0, 0, 0, 0.3);
+  --hint-bg: rgba(212, 160, 64, 0.10);
+  --hint-border: rgba(212, 160, 64, 0.30);
+  --hint-text: #d4a040;
+  --danger-bg: rgba(200, 60, 60, 0.15);
+  --danger-border: rgba(200, 60, 60, 0.35);
+  --danger-text: #f08080;
+  --success-bg: rgba(74, 154, 138, 0.15);
+  --success-border: rgba(74, 154, 138, 0.35);
+  --success-text: #5aaa9a;
+  --schedule-line: #2a2a34;
+}
+
+/* ============================================
+   Base Styles
+   ============================================ */
+:root {
+  --font-display: 'Crimson Pro', 'Songti SC', 'STSong', Georgia, 'Times New Roman', serif;
+  --font-body: 'DM Sans', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Menlo', 'Consolas', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  transition: background-color 0.4s ease, color 0.4s ease;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.6;
+}
+
+/* Refined scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* ============================================
+   Animations
+   ============================================ */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes progressFill {
+  from { width: 0; }
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-12px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes panelSlideIn {
+  from { transform: translateX(-100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes checkPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.animate-check-pop {
+  animation: checkPop 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stream-cursor {
+  animation: blink 1s step-end infinite;
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.5s ease-out both;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out both;
+}
+
+.animate-slide-down {
+  animation: slideDown 0.3s ease-out both;
+}
+
+.animate-toast {
+  animation: toastIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Stagger delays */
+.stagger-1 { animation-delay: 0.05s; }
+.stagger-2 { animation-delay: 0.10s; }
+.stagger-3 { animation-delay: 0.15s; }
+.stagger-4 { animation-delay: 0.20s; }
+.stagger-5 { animation-delay: 0.25s; }
+.stagger-6 { animation-delay: 0.30s; }
+.stagger-7 { animation-delay: 0.35s; }
+.stagger-8 { animation-delay: 0.40s; }
+
+/* ============================================
+   Utility Classes
+   ============================================ */
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--accent-primary);
+}
+
+input:focus, textarea:focus {
+  border-color: var(--border-focus) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}
+
+button, a {
+  transition: all 0.2s ease;
+}
+
+/* ============================================
+   Zenless — "ZZZ · 漫画白" Design Language
+   绝区零品牌基因：漫画纸白底 + 纯黑墨线 + 安全橙 #FE5000
+   Ben-Day 网点、hazard 警示斜纹、描边空心标题、信号微文案
+   ============================================ */
+[data-theme="zzz"] {
+  /* 符号系统：频道平行四边形（按钮斜切同款语言，贯彻到勾选/图标/指示点） */
+  --marker-radius: 0;
+  --marker-clip: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+  --bg-primary: #f6f5f0;   /* 漫画纸白（微暖） */
+  --bg-secondary: #edece5;
+  --bg-tertiary: #e3e1d8;
+  --bg-card: #ffffff;
+  --bg-hover: #f0efe8;
+  --bg-modal: #ffffff;
+  --bg-input: #f2f1ea;
+  --border-color: #131315; /* 墨黑描边 = 漫画格框（现有 1px 边框自动变墨线） */
+  --border-focus: #fe5000;
+  --text-primary: #131315;
+  --text-secondary: #4c4c50;
+  --text-muted: #90908f;
+  --text-inverse: #ffffff;
+  --accent-primary: #fe5000;   /* 安全橙（ZZZ 品牌主色） */
+  --accent-secondary: #131315; /* 墨黑次强调 */
+  --accent-tertiary: #0f52c8;  /* 信息蓝（白底可读深度） */
+  --accent-gradient: linear-gradient(135deg, #fe5000 0%, #ff6a26 100%);
+  --accent-secondary-gradient: linear-gradient(135deg, #131315 0%, #2c2c30 100%);
+  --accent-tertiary-gradient: linear-gradient(135deg, #0f52c8 0%, #2b6fe0 100%);
+  --accent-hover: #d64200;
+  --accent-soft: rgba(254, 80, 0, 0.08);
+  --accent-soft-border: rgba(254, 80, 0, 0.35);
+  /* 漫画格硬阴影：纯黑偏移块，hover 变橙 */
+  --shadow-color: rgba(19, 19, 21, 0.9);
+  --shadow-lg: rgba(19, 19, 21, 1);
+  --shadow-card: 4px 4px 0 #131315;
+  --shadow-card-hover: 6px 6px 0 #fe5000;
+  --hint-bg: rgba(254, 80, 0, 0.07);
+  --hint-border: rgba(254, 80, 0, 0.35);
+  --hint-text: #b43a00;
+  --danger-bg: #fdeef1;
+  --danger-border: #e5a3b0;
+  --danger-text: #c22545;
+  --success-bg: #f0f7e4;
+  --success-border: #b8d98a;
+  --success-text: #4d7c0f;
+  --schedule-line: #131315;
+}
+
+/* ---- 字体：Archivo Black 只管拉丁/数字，中文走系统黑体加粗——不斜体 ---- */
+[data-theme="zzz"] {
+  --font-display: 'Archivo Black', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+[data-theme="zzz"] .font-display,
+[data-theme="zzz"] h1, [data-theme="zzz"] h2, [data-theme="zzz"] h3 {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em; /* 气势靠字重与字距，不靠伪斜体 */
+}
+
+/* ---- 页面大标题：漫画描边空心字（ZZZ 标志性 outlined display） ---- */
+[data-theme="zzz"] .page-title {
+  color: transparent !important;
+  -webkit-text-stroke: 1.5px var(--text-primary);
+}
+
+/* ---- 背景：Ben-Day 双层错位网点（漫画印刷套准感） ---- */
+[data-theme="zzz"] body {
+  background-image:
+    radial-gradient(rgba(19, 19, 21, 0.055) 1px, transparent 1.7px),
+    radial-gradient(rgba(254, 80, 0, 0.05) 1px, transparent 1.7px);
+  background-size: 18px 18px, 18px 18px;
+  background-position: 0 0, 9px 9px;
+}
+
+/* ---- 硬边：漫画格无圆角（含组件内联 borderRadius；圆形勾选框一并方化） ----
+   注意：.st-marker 符号元素不受此限制——它们走 --marker-clip 平行四边形，避免被方化后丢失切角 ---- */
+[data-theme="zzz"] [style*="border-radius"]:not(.st-marker) {
+  border-radius: 0 !important;
+}
+[data-theme="zzz"] button,
+[data-theme="zzz"] input,
+[data-theme="zzz"] textarea,
+[data-theme="zzz"] select {
+  border-radius: 0 !important;
+}
+
+/* ---- 按钮：斜切平行四边形 + 重黑字（不斜体），按压硬着陆 ---- */
+[data-theme="zzz"] button {
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  font-weight: 800 !important;
+  letter-spacing: 0.03em;
+}
+[data-theme="zzz"] button:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: none !important;
+}
+
+/* ---- 卡片：2px 墨线框 + 漫画格硬偏移阴影 ---- */
+[data-theme="zzz"] .st-header-card {
+  border: 2px solid #131315 !important;
+  box-shadow: var(--shadow-card) !important;
+  transition: box-shadow 0.15s ease;
+}
+[data-theme="zzz"] .st-header-card:hover {
+  box-shadow: var(--shadow-card-hover) !important;
+}
+
+/* ---- 信号微文案：等宽小号标签，注入频道感（不占组件结构） ---- */
+[data-theme="zzz"] .st-header-card::before {
+  content: 'SCHEDULE ▶ 今日排程';
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.18em;
+  color: var(--accent-primary);
+  margin-bottom: 0.5rem;
+}
+[data-theme="zzz"] .st-task-grid::before {
+  content: 'MISSIONS ▶ 打卡任务';
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.18em;
+  color: var(--accent-primary);
+}
+
+/* ---- 强调条：黑橙 hazard 警示斜纹 ---- */
+[data-theme="zzz"] .st-accent {
+  background: repeating-linear-gradient(-45deg, #fe5000 0 7px, #131315 7px 14px) !important;
+}
+
+/* ---- 时段时间列（st-time-col）：信息容器，含时段文字（09:00 / 10:30），不能铺装饰盖住文字。
+   zzz 不套 st-accent 的 hazard 斜纹（黑橙条纹会吞掉深灰时间文字）；
+   salt/sugar/vinegar 保留原 st-accent 的动态语言（生长/心跳/表盘脉冲），与既有设计一致。 ---- */
+[data-theme="salt"] .st-time-col {
+  transform-origin: 50% 100%;
+  animation: salt-sprout 0.7s 0.35s ease-in-out both;
+}
+[data-theme="sugar"] .st-time-col {
+  animation: sugar-heart 2.2s 0.8s ease-in-out infinite;
+}
+[data-theme="vinegar"] .st-time-col {
+  animation: vinegar-dial 3s 0.6s ease-in-out infinite;
+}
+
+/* ---- 输入聚焦：橙框 + 橙色硬阴影 ---- */
+[data-theme="zzz"] input:focus, [data-theme="zzz"] textarea:focus {
+  border-color: var(--accent-primary) !important;
+  box-shadow: 3px 3px 0 rgba(254, 80, 0, 0.25) !important;
+}
+
+/* ---- 选择文本 / 滚动条 ---- */
+[data-theme="zzz"] ::selection {
+  background-color: #131315;
+  color: #fe5000;
+}
+[data-theme="zzz"] ::-webkit-scrollbar-thumb {
+  background: #131315;
+  border-radius: 0;
+}
+[data-theme="zzz"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
+}
+
+/* ---- 日程色块：粉彩填充保留（白底天然契合），描边统一墨黑 = 漫画色格 ---- */
+[data-theme="zzz"] .border-orange-200, [data-theme="zzz"] .border-blue-200,
+[data-theme="zzz"] .border-emerald-200, [data-theme="zzz"] .border-purple-200,
+[data-theme="zzz"] .border-green-200, [data-theme="zzz"] .border-yellow-200,
+[data-theme="zzz"] .border-amber-200, [data-theme="zzz"] .border-pink-200,
+[data-theme="zzz"] .border-rose-200, [data-theme="zzz"] .border-teal-200,
+[data-theme="zzz"] .border-cyan-200, [data-theme="zzz"] .border-indigo-200,
+[data-theme="zzz"] .border-violet-200, [data-theme="zzz"] .border-fuchsia-200,
+[data-theme="zzz"] .border-red-200, [data-theme="zzz"] .border-gray-200,
+[data-theme="zzz"] .border-slate-200 {
+  border-color: #131315 !important;
+}
+
+/* ---- 进度/渐变元素：黑色硬影 ---- */
+[data-theme="zzz"] [style*="accent-gradient"],
+[data-theme="zzz"] [style*="--accent-gradient"] {
+  box-shadow: 2px 2px 0 rgba(19, 19, 21, 0.9) !important;
+}
+
+
+/* ============================================
+   符号系统 —— 主题专属图形语言（.st-marker）
+   salt 方章 / sugar 棉花糖 Q 弹 / vinegar 终端菱形 / zzz 频道平行四边形
+   统一挂载到：打卡勾选、时段图标格、主题切换钮、返回钮、状态徽章、选中指示点。
+   !important 压过组件内联 borderRadius（内联非 important），保证符号一致。
+   ============================================ */
+.st-marker {
+  border-radius: var(--marker-radius, 0.5rem) !important;
+  clip-path: var(--marker-clip, none) !important;
+}
+/* vinegar 菱形：描边元素内缩一点，菱形切角不吞边框 */
+[data-theme="vinegar"] .st-marker {
+  border-radius: 0 !important;
+}
+/* zzz 平行四边形：小号切角（3px 对应小元素，按钮的 6px 保持原语言） */
+[data-theme="zzz"] .st-marker {
+  border-radius: 0 !important;
+}
+[data-theme="zzz"] button.st-marker {
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%) !important;
+}
+
+/* ============================================
+   ZZZ 动态层 —— 频道信号语言
+   入场斜切冲位 / 一次性频道接入闪 / 警示带滚动 /
+   标题信号锁定 / 按钮斜纹擦除填充 / 信号标签震颤
+   ============================================ */
+@keyframes zzz-enter {
+  0% { opacity: 0; transform: translateY(14px) skewX(-6deg); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0) skewX(0); }
+}
+/* 频道接入闪：clip 切片 + 橙蓝 RGB 分离，只闪一次，0.36s 内结束 */
+@keyframes zzz-zap {
+  0% { clip-path: inset(0 0 85% 0); transform: translateX(-6px); text-shadow: 3px 0 #fe5000, -3px 0 #0f52c8; }
+  15% { clip-path: inset(30% 0 40% 0); transform: translateX(5px); }
+  30% { clip-path: inset(60% 0 10% 0); transform: translateX(-3px); text-shadow: -3px 0 #fe5000, 3px 0 #0f52c8; }
+  45% { clip-path: inset(10% 0 65% 0); transform: translateX(2px); }
+  60%, 100% { clip-path: inset(0); transform: none; text-shadow: none; }
+}
+/* 警示带滚动：-45° 斜纹周期 14px/cos45° ≈ 19.8px */
+@keyframes zzz-hazard { to { background-position: 19.8px 0; } }
+/* 标题信号锁定：字距拉开 + 模糊 + 橙色描边闪烁 → 锁定为墨黑描边（一次） */
+@keyframes zzz-signal-lock {
+  0% { opacity: 0; letter-spacing: 0.35em; filter: blur(5px); -webkit-text-stroke-color: #fe5000; }
+  55% { opacity: 1; letter-spacing: 0.02em; filter: blur(0); -webkit-text-stroke-color: #fe5000; }
+  70% { -webkit-text-stroke-color: #131315; }
+  80% { -webkit-text-stroke-color: #fe5000; }
+  100% { letter-spacing: -0.02em; -webkit-text-stroke-color: #131315; }
+}
+/* 信号标签震颤：高频 1px 水平抖，0.6s 播完即停 */
+@keyframes zzz-vibrate {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(1px); }
+  75% { transform: translateX(-1px); }
+}
+
+/* ---- 入场：斜切冲位取代默认上浮（所有 animate-fade-in-up 元素） ---- */
+[data-theme="zzz"] .animate-fade-in-up {
+  animation: zzz-enter 0.38s cubic-bezier(0.46, 0, 0.16, 1.01) both;
+}
+
+/* ---- 页头卡：漫画格随手一贴的 -0.4° 静态斜 + 入场后接一次性频道闪 ---- */
+[data-theme="zzz"] .st-header-card {
+  rotate: -0.4deg; /* 独立 rotate 属性，不与 transform 动画冲突 */
+  animation: zzz-enter 0.38s cubic-bezier(0.46, 0, 0.16, 1.01) both,
+             zzz-zap 0.36s 0.12s steps(1, end) both;
+}
+
+/* ---- 警示带：无限缓慢爬行（"直播中"感） ---- */
+[data-theme="zzz"] .st-accent {
+  animation: zzz-hazard 1.1s linear infinite;
+}
+
+/* ---- 大标题：信号锁定入场 ---- */
+[data-theme="zzz"] .page-title {
+  animation: zzz-signal-lock 0.6s 0.08s cubic-bezier(0.46, 0, 0.16, 1.01) both;
+}
+
+/* ---- 信号标签：入场后短促震颤一次（0.1s × 6） ---- */
+[data-theme="zzz"] .st-header-card::before {
+  animation: zzz-vibrate 0.1s 0.5s steps(2, end) 6;
+}
+
+/* ---- 按钮：斜纹擦除填充 hover（::before clip 擦过，不动布局） ---- */
+[data-theme="zzz"] button {
+  position: relative;
+  overflow: hidden;
+}
+[data-theme="zzz"] button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(19, 19, 21, 0.14);
+  clip-path: polygon(-20% 0, -20% 0, -40% 100%, -40% 100%);
+  transition: clip-path 0.28s cubic-bezier(0.785, 0.135, 0.15, 0.01);
+  pointer-events: none;
+}
+[data-theme="zzz"] button:hover::before {
+  clip-path: polygon(-20% 0, 120% 0, 100% 100%, -40% 100%);
+}
+[data-theme="zzz"] button:active {
+  transition-duration: 0.06s; /* 按压反馈提速到 60ms */
+}
+
+/* ---- 日程色块：hover 右冲 + 左侧橙色信号条 ---- */
+[data-theme="zzz"] div[class*="bg-"][class*="border-"] {
+  transition: transform 0.15s cubic-bezier(0.46, 0, 0.16, 1.01), box-shadow 0.15s ease;
+}
+[data-theme="zzz"] div[class*="bg-"][class*="border-"]:hover {
+  transform: translateX(4px);
+  box-shadow: -4px 0 0 var(--accent-primary);
+}
+
+/* ---- 背景水印：超大描边 SIGNAL，漫画扉页感 ---- */
+[data-theme="zzz"] body::after {
+  content: 'SIGNAL';
+  position: fixed;
+  right: -0.5rem;
+  bottom: 1rem;
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 9rem;
+  letter-spacing: 0.02em;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(19, 19, 21, 0.07);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---- 减动效偏好：关闭全部动态语言 ---- */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="zzz"] .st-accent,
+  [data-theme="zzz"] .st-header-card,
+  [data-theme="zzz"] .st-header-card::before,
+  [data-theme="zzz"] .page-title,
+  [data-theme="zzz"] .animate-fade-in-up {
+    animation: none !important;
+  }
+}
+
+
+/* ============================================
+   Salt 动态层 —— 庭院生长语言
+   破土生长入场 / 枝叶摇曳 / 呼吸阴影 / 芽条抽出 / 光斑漂移
+   节奏：慢、长、有机 ease-in-out，像植物而不是机器
+   ============================================ */
+/* 破土生长：从下方以小 scaleY 与微倾斜破土，缓慢回正（0.9s 有机缓动） */
+@keyframes salt-grow {
+  0% { opacity: 0; transform: translateY(12px) scaleY(0.94) rotate(-0.8deg); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0) scaleY(1) rotate(0deg); }
+}
+/* 枝叶摇曳：以底部为轴 ±0.5° 极缓摆动，7s 一个呼吸轮回 */
+@keyframes salt-sway {
+  0%, 100% { transform: rotate(-0.5deg); }
+  50% { transform: rotate(0.5deg); }
+}
+/* 叶片呼吸：阴影在 6s 内极缓起伏 */
+@keyframes salt-breathe {
+  0%, 100% { box-shadow: var(--shadow-card); }
+  50% { box-shadow: var(--shadow-card-hover); }
+}
+/* 芽条抽出：色块从底部向上展开 */
+@keyframes salt-sprout {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+/* 光斑漂移：背景光斑缓慢游移（alternate 往返） */
+@keyframes salt-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-3rem, -2rem) scale(1.12); }
+}
+
+/* ---- 入场：生长取代默认上浮 ---- */
+[data-theme="salt"] .animate-fade-in-up {
+  animation: salt-grow 0.9s ease-in-out both;
+}
+
+/* ---- 页头卡：生长入场 → 落地后枝叶摇曳 + 阴影呼吸 ---- */
+[data-theme="salt"] .st-header-card {
+  transform-origin: 50% 100%; /* 以底部为轴，像种在土里 */
+  animation: salt-grow 0.9s ease-in-out both,
+             salt-sway 7s 1.1s ease-in-out infinite,
+             salt-breathe 6s 1.1s ease-in-out infinite;
+}
+
+/* ---- 主色块：从底部抽芽展开 ---- */
+[data-theme="salt"] .st-accent {
+  transform-origin: 50% 100%;
+  animation: salt-sprout 0.7s 0.35s ease-in-out both;
+}
+
+/* ---- 大标题：更慢的破土（衬线字配得上 1.1s 的从容） ---- */
+[data-theme="salt"] .page-title {
+  animation: salt-grow 1.1s ease-in-out both;
+}
+
+/* ---- 按钮：放缓所有反馈，hover 轻轻抬起 ---- */
+[data-theme="salt"] button {
+  transition: all 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+[data-theme="salt"] button:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-card-hover);
+}
+[data-theme="salt"] button:active {
+  transform: translateY(0) scale(0.98);
+  transition-duration: 0.08s;
+}
+
+/* ---- 日程色块：hover 缓慢右靠 + 左侧抽出苔条 ---- */
+[data-theme="salt"] div[class*="bg-"][class*="border-"] {
+  transition: transform 0.35s ease-in-out, box-shadow 0.35s ease-in-out;
+}
+[data-theme="salt"] div[class*="bg-"][class*="border-"]:hover {
+  transform: translateX(2px);
+  box-shadow: -3px 0 0 var(--accent-primary), var(--shadow-card-hover);
+}
+
+/* ---- 背景：角落一团缓慢漂移的苔绿光斑 ---- */
+[data-theme="salt"] body::after {
+  content: '';
+  position: fixed;
+  right: -12vmax;
+  bottom: -12vmax;
+  width: 42vmax;
+  height: 42vmax;
+  background: radial-gradient(circle, rgba(90, 122, 72, 0.10) 0%, transparent 68%);
+  animation: salt-drift 16s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ============================================
+   Sugar 动态层 —— 棉花糖弹性语言
+   弹簧过冲入场 / 果冻抖动 / 心跳双跳 / 挤压按钮 / 圆角融化
+   节奏：短、Q、带 overshoot，捏一下就变形
+   ============================================ */
+/* 弹簧入场：缩到 0.92 弹出，过冲到 1.02 再回弹 */
+@keyframes sugar-pop {
+  0% { opacity: 0; transform: translateY(14px) scale(0.92); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+/* 棉花糖漂浮：4.5s 轻轻上浮下沉 */
+@keyframes sugar-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+/* 心跳双跳：0.12→回落→0.08→静止，2.2s 一轮 */
+@keyframes sugar-heart {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.12); }
+  24% { transform: scale(1); }
+  36% { transform: scale(1.07); }
+  50% { transform: scale(1); }
+}
+/* 果冻抖动：hover 时 squish & stretch 三下 */
+@keyframes sugar-wobble {
+  0%, 100% { transform: scale(1, 1); }
+  25% { transform: scale(1.04, 0.96); }
+  50% { transform: scale(0.97, 1.03); }
+  75% { transform: scale(1.01, 0.99); }
+}
+
+/* ---- 入场：弹簧过冲取代默认上浮 ---- */
+[data-theme="sugar"] .animate-fade-in-up {
+  animation: sugar-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* ---- 页头卡：弹入后像棉花糖一样轻轻漂浮 ---- */
+[data-theme="sugar"] .st-header-card {
+  animation: sugar-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both,
+             sugar-bob 4.5s 1s ease-in-out infinite;
+}
+
+/* ---- 主色块：心跳双跳，"活着的"提示 ---- */
+[data-theme="sugar"] .st-accent {
+  animation: sugar-heart 2.2s 0.8s ease-in-out infinite;
+}
+
+/* ---- 大标题：弹一下再站稳 ---- */
+[data-theme="sugar"] .page-title {
+  animation: sugar-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* ---- 按钮：hover 果冻抖 + 圆角融化，按压狠狠捏扁 ---- */
+[data-theme="sugar"] button {
+  transition: all 0.2s ease, border-radius 0.18s ease;
+}
+[data-theme="sugar"] button:hover {
+  animation: sugar-wobble 0.45s ease-in-out;
+  border-radius: 14px; /* 圆角融化：捏一下就变圆润 */
+}
+[data-theme="sugar"] button:active {
+  transform: scale(0.93);
+  transition-duration: 0.06s;
+}
+
+/* ---- 日程色块：hover 俏皮歪头 + 弹起 ---- */
+[data-theme="sugar"] div[class*="bg-"][class*="border-"] {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+}
+[data-theme="sugar"] div[class*="bg-"][class*="border-"]:hover {
+  transform: translateY(-2px) skewX(-1.5deg);
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* ---- 背景：角落一团缓慢呼吸的腮红光斑 ---- */
+@keyframes sugar-blush {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+[data-theme="sugar"] body::after {
+  content: '';
+  position: fixed;
+  left: -12vmax;
+  top: -12vmax;
+  width: 40vmax;
+  height: 40vmax;
+  background: radial-gradient(circle, rgba(184, 104, 120, 0.12) 0%, transparent 66%);
+  animation: sugar-blush 6s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ============================================
+   Vinegar 动态层 —— 磷光终端语言
+   显影入场（模糊过亮→聚焦）/ 底网巡航 / 辉光呼吸 /
+   琥珀表盘脉冲 / 标题扫描线 + 块光标 / SYSTEM READY 提示
+   节奏：显影干脆、氛围悠长，暗色机房里的待机感
+   ============================================ */
+/* 磷光显影：从模糊过亮聚焦成型，0.56s 终端启动感 */
+@keyframes vinegar-materialize {
+  0% { opacity: 0; filter: blur(6px) brightness(1.8); transform: translateY(6px); }
+  100% { opacity: 1; filter: blur(0) brightness(1); transform: translateY(0); }
+}
+/* 底网巡航：64px 网格 38s 线性平移 */
+@keyframes vinegar-grid {
+  to { background-position: 64px 64px; }
+}
+/* 青辉呼吸：3.4s 一轮的外发光起伏 */
+@keyframes vinegar-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(74, 154, 138, 0); }
+  50% { box-shadow: 0 0 18px 2px rgba(74, 154, 138, 0.22); }
+}
+/* 琥珀表盘脉冲：主色块 drop-shadow 3s 一轮 */
+@keyframes vinegar-dial {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(212, 160, 64, 0.12)); }
+  50% { filter: drop-shadow(0 0 16px rgba(212, 160, 64, 0.32)); }
+}
+/* 块光标闪烁：step-end 硬切，终端光标 */
+@keyframes vinegar-cursor {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+/* 扫描线：标题从左到右一次性扫出 */
+@keyframes vinegar-scan {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* ---- 入场：磷光显影取代默认上浮 ---- */
+[data-theme="vinegar"] .animate-fade-in-up {
+  animation: vinegar-materialize 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---- 底网：整个页面铺一层缓慢巡航的网格 ---- */
+[data-theme="vinegar"] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(74, 154, 138, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74, 154, 138, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  animation: vinegar-grid 38s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---- 页头卡：显影入场 + 青辉呼吸（待机中的主机） ---- */
+[data-theme="vinegar"] .st-header-card {
+  animation: vinegar-materialize 0.56s cubic-bezier(0.22, 1, 0.36, 1) both,
+             vinegar-glow 3.4s 0.8s ease-in-out infinite;
+}
+
+/* ---- 主色块：琥珀表盘脉冲 ---- */
+[data-theme="vinegar"] .st-accent {
+  animation: vinegar-dial 3s 0.6s ease-in-out infinite;
+}
+
+/* ---- 大标题：扫描线扫出 + 尾部挂一枚闪烁块光标 ---- */
+[data-theme="vinegar"] .page-title {
+  animation: vinegar-scan 0.5s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+[data-theme="vinegar"] .page-title::after {
+  content: '▌';
+  margin-left: 0.15em;
+  color: var(--accent-primary);
+  animation: vinegar-cursor 1.1s step-end infinite;
+}
+
+/* ---- 按钮：hover 辉光点亮，按压瞬时响应 ---- */
+[data-theme="vinegar"] button {
+  transition: all 0.25s ease;
+}
+[data-theme="vinegar"] button:hover {
+  box-shadow: 0 0 14px rgba(74, 154, 138, 0.35);
+}
+[data-theme="vinegar"] button:active {
+  transition-duration: 0.05s;
+}
+
+/* ---- 日程色块：hover 不动位置，只点亮青色边缘辉光 ---- */
+[data-theme="vinegar"] div[class*="bg-"][class*="border-"] {
+  transition: box-shadow 0.25s ease;
+}
+[data-theme="vinegar"] div[class*="bg-"][class*="border-"]:hover {
+  box-shadow: -3px 0 0 var(--accent-primary), 0 0 12px rgba(74, 154, 138, 0.25);
+}
+
+/* ---- 角落终端提示：SYSTEM READY 光标闪烁 ---- */
+[data-theme="vinegar"] body::after {
+  content: '> SYSTEM READY_';
+  position: fixed;
+  right: 1.2rem;
+  bottom: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  animation: vinegar-cursor 1.4s step-end infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---- 减动效偏好：三主题全部关闭 ---- */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="salt"] .st-accent,
+  [data-theme="salt"] .st-time-col,
+  [data-theme="salt"] .st-header-card,
+  [data-theme="salt"] .page-title,
+  [data-theme="salt"] .animate-fade-in-up,
+  [data-theme="salt"] body::after,
+  [data-theme="sugar"] .st-accent,
+  [data-theme="sugar"] .st-time-col,
+  [data-theme="sugar"] .st-header-card,
+  [data-theme="sugar"] .page-title,
+  [data-theme="sugar"] .animate-fade-in-up,
+  [data-theme="sugar"] button,
+  [data-theme="sugar"] button:hover,
+  [data-theme="sugar"] body::after,
+  [data-theme="vinegar"] .st-accent,
+  [data-theme="vinegar"] .st-time-col,
+  [data-theme="vinegar"] .st-header-card,
+  [data-theme="vinegar"] .page-title,
+  [data-theme="vinegar"] .page-title::after,
+  [data-theme="vinegar"] .animate-fade-in-up,
+  [data-theme="vinegar"] body::before,
+  [data-theme="vinegar"] body::after {
+    animation: none !important;
+  }
+}
