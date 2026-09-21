@@ -1,7 +1,8 @@
 // 导出相关工具：ICS 日历 / 纯文本 / PNG 日程卡 / 日期推断 / 数据契约转换
 // 除 drawSchedulePNG 外均为纯函数，可在 node 中直接验证。
 
-const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+import { WEEK_NAMES } from './dayState';
+
 const pad2 = (n) => String(n).padStart(2, '0');
 
 const addDays = (d, n) => {
@@ -11,16 +12,35 @@ const addDays = (d, n) => {
 };
 
 /**
- * 推断日程对应的日期：从 summary 上下文找"大后天/后天/明天"等线索，推不出来用今天。
+ * 推断日程对应的日期：从 summary 上下文找"大后天/后天/明天"等线索，推不出来用 fallback（缺省今天）。
  * summary 开头按 prompt 约定会点明"这是明天（周x）的安排"，故优先匹配更远的日期词。
+ * 生成流传 fallback=选中日（Day-Centric：无日期上下文的操作作用于当前查看日）；
+ * 日期词仍锚定 now（真实今天）——AI 以 nowLocal 理解"明天"，推断必须同一基准，否则内容与落位错位。
  */
-export function inferScheduleDate(summary, now = new Date()) {
+export function inferScheduleDate(summary, now = new Date(), fallback = null) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const s = String(summary || '');
   if (/大后天/.test(s)) return addDays(today, 3);
   if (/后天/.test(s)) return addDays(today, 2);
   if (/明天|明日/.test(s)) return addDays(today, 1);
-  return today;
+  return fallback || today;
+}
+
+/** AI 在 JSON 输出里声明的归属日（"day":"yyyy-MM-dd"）：严格解析，非法/超出 now±2 年返回 null。
+ *  这是「提取 AI 已声明的日期」（AGENTS.md §27 预留口子），不属于「扩张本地自然语言解析器」禁令。
+ *  落日链：显式日 > parseModelDay > inferScheduleDate(summary 词) > 选中日 > 今天。与 Android parseModelDay 对齐。 */
+export function parseModelDay(s, now = new Date()) {
+  if (typeof s !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  // 日期合法性（如 2026-02-31 会滚动成 3 月）+ 合理范围（防模型幻觉）
+  if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return null;
+  const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const min = new Date(t); min.setFullYear(min.getFullYear() - 2);
+  const max = new Date(t); max.setFullYear(max.getFullYear() + 2);
+  if (d < min || d > max) return null;
+  return d;
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,10 +70,12 @@ export function recordDayOf(r, now = new Date()) {
 
 const tsOf = (v) => { const t = Date.parse(v); return Number.isNaN(t) ? 0 : t; };
 
-/** 按日取该天最新一条记录（updatedAt 优先，兜底 date）；与 Android pickRecordByDay 对齐 */
+/** 按日取该天最新一条记录（updatedAt 优先，兜底 date）；与 Android pickRecordByDay 对齐。
+ *  比较：dayString(day 锚) === dayString(date)——**不比毫秒**：调用方传入的 date 若带非零时刻
+ *  （如 new Date(now) 整点时间戳），毫秒相等会永远失配 → 有安排的天被误判成空天（回到今天 bug）。 */
 export function pickRecordByDay(records, date) {
   const ds = dayString(date);
-  const onDay = (records || []).filter(r => recordDayOf(r).getTime() === date.getTime());
+  const onDay = (records || []).filter(r => dayString(recordDayOf(r)) === ds);
   if (onDay.length === 0) return null;
   return onDay.sort((a, b) => tsOf(b.updatedAt) - tsOf(a.updatedAt) || tsOf(b.date) - tsOf(a.date))[0];
 }
@@ -73,9 +95,16 @@ export function formatICSDateTime(date, hhmm) {
   return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}T${pad2(Number(h))}${pad2(Number(m))}00`;
 }
 
+/** reminderMin → VALARM 行块（>0 才生成；外部日历可识别提醒） */
+function valarmLines(min) {
+  if (!min || min <= 0) return [];
+  return ['BEGIN:VALARM', 'ACTION:DISPLAY', `TRIGGER:-PT${Math.floor(min)}M`, 'DESCRIPTION:提醒', 'END:VALARM'];
+}
+
 /**
  * 生成标准 ICS 日历文本：每条 schedule 项一个 VEVENT。
- * SUMMARY=事项名，DESCRIPTION=note，DTSTART/DTEND 用推断日期的本地浮点时间。
+ * SUMMARY=事项名，DESCRIPTION=note，DTSTART/DTEND 用推断日期的本地浮点时间，
+ * reminderMin>0 时附带 VALARM 提醒。
  */
 export function buildICS(data, now = new Date()) {
   const day = recordDayOf(data, now);
@@ -101,9 +130,60 @@ export function buildICS(data, now = new Date()) {
     lines.push(`DTEND:${formatICSDateTime(day, m[2])}`);
     lines.push(`SUMMARY:${icsEscape(item.title || '未命名')}`);
     if (item.note) lines.push(`DESCRIPTION:${icsEscape(item.note)}`);
+    lines.push(...valarmLines(item.reminderMin));
     lines.push('END:VEVENT');
   });
 
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+
+/**
+ * 多条记录 → ICS（日历页范围导出用）：每条记录按其 day 锚点展开。
+ * - scheduleData 定时时段 → VEVENT（含 VALARM）
+ * - taskData 仅 type=daily 且非归档的条目 → 全天 VEVENT（VALUE=DATE）；
+ *   与时段同名的任务跳过（DayEditor/生成会把时段映射成同名任务，避免外部日历里双份），
+ *   type=schedule 与时段语义重复、type=done 为归档行，均不导出
+ */
+export function buildICSFromRecords(records, now = new Date()) {
+  const dtstamp = formatICSDateTime(now, `${now.getHours()}:${now.getMinutes()}`);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Schedule AI//Inkstone Daily//CN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+  ];
+  let seq = 0;
+  for (const rec of Array.isArray(records) ? records : []) {
+    const day = recordDayOf(rec, now);
+    const dayNum = `${day.getFullYear()}${pad2(day.getMonth() + 1)}${pad2(day.getDate())}`;
+    const uidBase = rec?.id != null ? rec.id : `rec${seq}`;
+    const slotTitles = new Set((rec?.scheduleData || []).map(it => String(it.title || '').trim()));
+    for (const item of rec?.scheduleData || []) {
+      const m = String(item.time || '').match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+      if (!m) continue;
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:${uidBase}-s${seq++}@schedule-ai`);
+      lines.push(`DTSTAMP:${dtstamp}`);
+      lines.push(`DTSTART:${formatICSDateTime(day, m[1])}`);
+      lines.push(`DTEND:${formatICSDateTime(day, m[2])}`);
+      lines.push(`SUMMARY:${icsEscape(item.title || '未命名')}`);
+      if (item.note) lines.push(`DESCRIPTION:${icsEscape(item.note)}`);
+      lines.push(...valarmLines(item.reminderMin));
+      lines.push('END:VEVENT');
+    }
+    for (const t of rec?.taskData || []) {
+      const text = String(t?.text || '').trim();
+      if (t?.type !== 'daily' || !text || slotTitles.has(text)) continue;
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:${uidBase}-t${seq++}@schedule-ai`);
+      lines.push(`DTSTAMP:${dtstamp}`);
+      lines.push(`DTSTART;VALUE=DATE:${dayNum}`);
+      lines.push(`SUMMARY:${icsEscape(text)}`);
+      lines.push('END:VEVENT');
+    }
+  }
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';
 }

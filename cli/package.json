@@ -1,0 +1,31 @@
+{
+  "name": "scheduleai-cli",
+  "version": "1.0.1",
+  "description": "日程志 Schedule AI 命令行 + MCP server：让你的 AI Agent（ZCode / Claude 等）直接查看与管理你的日程",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "scheduleai": "scheduleai.mjs",
+    "scheduleai-mcp": "mcp-server.mjs",
+    "scheduleai-cli": "scheduleai.mjs"
+  },
+  "files": [
+    "scheduleai.mjs",
+    "mcp-server.mjs",
+    "lib",
+    "README.md"
+  ],
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "cli",
+    "schedule",
+    "ai",
+    "agent",
+    "日程"
+  ],
+  "private": false
+}

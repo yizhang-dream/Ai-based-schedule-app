@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose 全权接管配色，这里只要一个无 ActionBar 的壳 -->
+    <style name="Theme.ScheduleAI" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

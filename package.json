@@ -2,13 +2,21 @@
   "name": "schedule-app",
   "version": "1.0.0",
   "description": "Daily schedule and task tracking app",
+  "license": "MIT",
   "scripts": {
     "dev": "node scripts/dev.js",
     "build": "next build && node scripts/postbuild.js",
     "start": "next start",
     "lint": "next lint",
     "desktop": "electron electron/main.js",
-    "desktop:pack": "electron-builder --config electron-builder.yml"
+    "desktop:pack": "electron-builder --config electron-builder.yml",
+    "schedule": "node cli/scheduleai.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "test:all": "node scripts/run-tests.mjs --all",
+    "check:size": "node scripts/check-size.mjs",
+    "check:contract": "node test/test_component_contract.mjs",
+    "check-fast": "npm run check:size && npm run check:contract && npm test",
+    "snapshot:pages": "node scripts/snapshot-pages.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.9",

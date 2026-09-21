@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 import { defaultHabitProfile, chronotypePresets, saveHabitProfile } from '../lib/habits';
+import { WEEK_NAMES, issueMark } from '../lib/dayState';
 
 // ── 选项定义 ──
 const MEAL_ROWS = [
@@ -28,11 +29,6 @@ const GOAL_OPTIONS = [
   { value: 'discipline', label: '我想慢慢变得更自律', desc: '以现状为锚，每次只小幅提前 10-15 分钟' },
 ];
 
-const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-const issueMark = (d) => {
-  const dayOfYear = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
-  return `VOL.${d.getFullYear()} · NO.${dayOfYear}`;
-};
 
 // 通用 chip
 function Chip({ label, selected, onClick }) {

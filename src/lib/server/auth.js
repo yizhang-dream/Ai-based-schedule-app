@@ -39,8 +39,20 @@ if (channels.github) {
   providers.push(GitHubProvider({
     clientId: process.env.GITHUB_ID,
     clientSecret: process.env.GITHUB_SECRET,
-    // 国内服务器到 github.com 链路慢（6s+ 常见），默认 3500ms 超时必现 OAuthCallbackError
-    httpOptions: { timeout: 15000 },
+    // ⚠️ 修复 GitHub 登录（2026-09-03）：next-auth 4.24.11 的 GitHub provider 元数据残缺，
+    // openid-client 5.7.1 在回调处理中断言炸（同步必现，与网络/代理无关）：
+    // ① issuer 必须显式设置——GitHub 现按 RFC 9207 在回调带 iss 参数，callback.js 里
+    //    `if ('iss' in params) assertIssuerConfiguration(issuer,'issuer')` 且校验 params.iss 严格相等。
+    //    ⚠️ GitHub 实际下发的 iss 值是 https://github.com/login/oauth（线上 iss mismatch 实测），必须一字不差；
+    // ② token 必须是对象——provider.token 是字符串时 token_endpoint 元数据为 undefined，
+    //    走到 token 交换就抛 "token_endpoint must be configured on the issuer"。
+    // ③ client_secret_post 是 GitHub 文档的令牌端点认证方式。
+    issuer: 'https://github.com/login/oauth',
+    token: { url: 'https://github.com/login/oauth/access_token' },
+    client: { token_endpoint_auth_method: 'client_secret_post' },
+    // 国内服务器到 github.com 链路慢（6s+ 常见；2026-09-03 劣化期实测简单 GET 也压 15s 线），
+    // 默认 3500ms 超时必现 OAuthCallbackError；15000 → 30000 给劣化期留余量
+    httpOptions: { timeout: 30000 },
   }));
 }
 if (channels.email) {

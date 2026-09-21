@@ -1,0 +1,44 @@
+appId: com.scheduleai.desktop
+productName: Schedule AI
+copyright: Copyright © 2026
+directories:
+  app: electron
+  output: dist-electron
+# 只保留中英文语言包：Electron 默认带 55 种 locale（~47MB），本应用中文界面只需 zh-CN，
+# 保留 en-US 作为 Chromium/DevTools 回退。砍掉其余 53 种，解压省 ~46MB、安装包省 ~10MB。
+electronLanguages:
+  - zh-CN
+  - en-US
+files:
+  - "**/*"
+  - "!**/node_modules/*/{CHANGELOG.md,README.md,readme.md,readme}"
+  - "!**/node_modules/*/{test,tests,__tests__,docs,doc,examples,example,coverage,*.markdown,*.ts,*.flow,*.coffee}"
+  - "!**/.{idea,git,cache,vscode,DS_Store}/**"
+win:
+  target:
+    - nsis
+  icon: electron/icon.ico
+# scheduleai:// 协议注册（安装时写入系统）：桌面端邮箱登录接力——
+# 邮件链接在浏览器验证后经 scheduleai://auth?code=… 唤起桌面壳自动完成登录
+protocols:
+  - name: scheduleai
+    schemes:
+      - scheduleai
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: 日程志 Schedule AI
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/
+# 自动更新源：服务器静态目录（nginx /desktop-updates/，已 auth_basic off，无需凭据）。
+# 发布后 electron-builder 会生成 latest.yml，客户端 electron-updater 按版本号比对更新。
+# ⚠️ files 不能用 !**/node_modules/**（旧配置导致 electron-updater 整个依赖树被排除，
+#    require 失败被 catch 静默吞，setupAutoUpdater 直接 return，自动更新完全失效）。
+#    electron-updater 必须装在 electron/node_modules/（electron/package.json 的 dependency），
+#    electron-builder 默认会打包 dependencies 树（上面只排除文档/测试/类型等无用文件）。
+publish:
+  - provider: generic
+    url: https://plan.xn--ltr42g543b.cn/desktop-updates/

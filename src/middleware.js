@@ -30,6 +30,6 @@ export async function middleware(request) {
 
 export const config = {
   matcher: [
-    '/((?!api/auth|api/native-auth|auth|download|_next/static|_next/image|icons/|manifest\\.webmanifest|sw\\.js|favicon\\.ico|qr-android-apk\\.svg|f166f87db27c3a388b4b3e92bac43ddf\\.txt|desktop-updates/).*)',
+    '/((?!api/auth|api/native-auth|auth|download|_next/static|_next/image|icons/|manifest\\.webmanifest|sw\\.js|favicon\\.ico|qr-android-apk\\.svg|desktop-updates/).*)',
   ],
 };

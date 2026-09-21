@@ -19,7 +19,8 @@ export async function GET() {
     const history = filterByTombstones(await readUserJson(user.id, 'history.json', []), tombstones);
     const habitProfile = await readUserJson(user.id, 'habits.json', null);
     // 把墓碑一起下发，让客户端合并本地缓存时也能过滤掉已被多端删除的条目（否则本地还持有 X 会被 merge 回来）
-    return Response.json({ history, habitProfile, tombstones });
+    // userId 随响应下发：客户端上行时放 X-Schedule-Owner 头，服务端断言属主（F1，防切号竞态串桶）
+    return Response.json({ history, habitProfile, tombstones, userId: user.id });
   } catch (e) {
     console.error('同步数据读取失败:', e);
     return Response.json({ error: '同步数据读取失败，请稍后重试' }, { status: 500 });

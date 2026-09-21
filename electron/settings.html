@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设置 · 日程志</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@0,400;0,500&display=swap" rel="stylesheet">
+<style>
+  /* 与登录页同源：Salt「Sage Garden」主题 */
+  :root {
+    --bg-primary: #f2f4ee;
+    --bg-card: #ffffff;
+    --bg-input: #edf0e8;
+    --border-color: #c8d0bc;
+    --border-focus: #5a7a48;
+    --text-primary: #2a3224;
+    --text-secondary: #4e5a44;
+    --text-muted: #8a9680;
+    --accent-primary: #5a7a48;
+    --accent-gradient: linear-gradient(135deg, #5a7a48 0%, #6b8c56 100%);
+    --accent-soft: rgba(90, 122, 72, 0.08);
+    --hint-bg: rgba(196, 154, 60, 0.08);
+    --hint-border: rgba(196, 154, 60, 0.25);
+    --hint-text: #7a6220;
+    --shadow-card: 0 1px 3px rgba(42, 50, 36, 0.04), 0 6px 16px rgba(42, 50, 36, 0.03);
+    --font-display: 'Crimson Pro', 'Songti SC', 'SimSun', serif;
+    --font-body: 'DM Sans', -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: var(--font-body);
+    background: var(--bg-primary);
+    background-image: var(--background-pattern);
+    background-size: 22px 22px;
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 28px 20px;
+    -webkit-user-select: none;
+  }
+  /* Salt 动态层：破土生长入场（与应用 salt-grow 同源） */
+  @keyframes salt-grow {
+    0% { opacity: 0; transform: translateY(12px) scaleY(0.94) rotate(-0.8deg); }
+    55% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scaleY(1) rotate(0deg); }
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    width: 100%;
+    max-width: 360px;
+    padding: 28px 28px 24px;
+    transform-origin: 50% 100%;
+    animation: salt-grow 0.9s ease-in-out both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card { animation: none; }
+  }
+  .brand { text-align: center; margin-bottom: 20px; }
+  .brand h1 {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .brand h1 em { font-style: normal; color: var(--accent-primary); }
+  /* kicker：与应用刊头约定一致（mono 小号大写宽字距） */
+  .brand p {
+    margin-top: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px; color: var(--text-muted);
+    letter-spacing: 0.16em; text-transform: uppercase;
+  }
+  .section { margin-bottom: 18px; }
+  .section-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px; font-weight: 500; letter-spacing: 0.14em;
+    color: var(--text-muted); text-transform: uppercase;
+    margin-bottom: 8px; padding-left: 2px;
+  }
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+  }
+  .row .k { color: var(--text-secondary); font-weight: 600; }
+  .row .v { color: var(--text-primary); font-weight: 500; }
+  .row .v.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  #update-status { font-weight: 600; }
+  #update-status.hot { color: var(--accent-primary); }
+  button {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #fff;
+    background: var(--accent-gradient);
+    border: none;
+    border-radius: 10px;
+    padding: 10px;
+    margin-top: 4px;
+    cursor: pointer;
+    /* Salt 按钮语言：放缓反馈，hover 轻轻抬起，按压沉回 */
+    transition: all 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  button:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(42, 50, 36, 0.08), 0 12px 28px rgba(42, 50, 36, 0.06); }
+  button:active { transform: translateY(0) scale(0.98); transition-duration: 0.08s; box-shadow: none; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.ghost {
+    background: transparent;
+    color: var(--accent-primary);
+    border: 1px solid var(--border-color);
+  }
+  .toggle-row { cursor: pointer; }
+  .toggle-row .desc { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.5; }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; margin-left: 12px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; border-radius: 22px;
+    background: #cfd6c4; transition: background 0.15s ease;
+  }
+  .slider::before {
+    content: ''; position: absolute; width: 16px; height: 16px;
+    left: 3px; top: 3px; border-radius: 50%;
+    background: #fff; transition: transform 0.15s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  }
+  .switch input:checked + .slider { background: var(--accent-primary); }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+  .switch input:disabled + .slider { opacity: 0.5; }
+  .link-btn {
+    background: none; border: none; color: var(--accent-primary);
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+    padding: 2px 6px; width: auto; margin: 0;
+  }
+  .link-btn:hover { text-decoration: underline; transform: none; box-shadow: none; }
+  .hint {
+    display: none;
+    font-size: 12px; line-height: 1.6;
+    background: var(--hint-bg); border: 1px solid var(--hint-border);
+    color: var(--hint-text);
+    border-radius: 10px; padding: 9px 12px; margin-bottom: 12px;
+  }
+  .note { margin-top: 14px; font-size: 11.5px; color: var(--text-muted); line-height: 1.7; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <h1>日程<em>志</em></h1>
+      <p>设置 · SETTINGS</p>
+    </div>
+
+    <div class="hint" id="dev-note">开发模式：自动更新不可用（仅打包安装版生效）。</div>
+
+    <div class="section theme-section">
+      <div class="section-title">Inkstone</div>
+      <div class="row">
+        <span class="k">Theme</span>
+        <select id="theme-select" class="v" aria-label="Inkstone theme">
+          <option value="salt">Salt · 庭院</option>
+          <option value="sugar">Sugar · 胭粉</option>
+          <option value="vinegar">Vinegar · 黑曜</option>
+          <option value="zzz">ZZZ · 漫画白</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">关于</div>
+      <div class="row"><span class="k">当前版本</span><span class="v mono" id="version">…</span></div>
+      <div class="row"><span class="k">站点</span><span class="v mono" id="site">…</span></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">更新</div>
+      <div class="row"><span class="k">状态</span><span class="v" id="update-status">…</span></div>
+      <div class="row" id="skip-row" style="display:none">
+        <span class="k">已跳过版本</span>
+        <span class="v mono"><span id="skip-ver"></span> <button class="link-btn" id="btn-clear-skip">取消跳过</button></span>
+      </div>
+      <div class="row toggle-row" id="autodl-row">
+        <span>
+          <span class="k">自动下载更新</span>
+          <div class="desc">发现新版本后在后台下载，下载完成再询问是否重启安装</div>
+        </span>
+        <label class="switch">
+          <input type="checkbox" id="autodl">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <button id="btn-update" style="display:none">选择更新…</button>
+      <button class="ghost" id="btn-check">检查更新</button>
+    </div>
+
+    <p class="note">更新源继承站点访问验证。<br>服务端推送的重要安全更新将自动安装。</p>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  const THEMES = {
+    salt: { bg: '#f2f4ee', card: '#ffffff', input: '#edf0e8', border: '#c8d0bc', focus: '#5a7a48', text: '#2a3224', secondary: '#4e5a44', muted: '#8a9680', accent: '#5a7a48', accent2: '#6b8c56', soft: 'rgba(90,122,72,.08)', hint: 'rgba(196,154,60,.08)', hintBorder: 'rgba(196,154,60,.25)', hintText: '#7a6220', shadow: 'rgba(42,50,36,.08)', pattern: 'radial-gradient(rgba(90,122,72,.05) 1px, transparent 1.5px)' },
+    sugar: { bg: '#f6f2f0', card: '#ffffff', input: '#f2ece8', border: '#d8cdc6', focus: '#b86878', text: '#302428', secondary: '#6a5458', muted: '#a0888c', accent: '#b86878', accent2: '#c87888', soft: 'rgba(184,104,120,.08)', hint: 'rgba(212,136,96,.08)', hintBorder: 'rgba(212,136,96,.25)', hintText: '#8a5a30', shadow: 'rgba(48,36,40,.08)', pattern: 'radial-gradient(rgba(184,104,120,.05) 1px, transparent 1.5px)' },
+    vinegar: { bg: '#0e0e10', card: '#18181e', input: '#1e1e24', border: '#2a2a34', focus: '#4a9a8a', text: '#e2e0de', secondary: '#a0a0a4', muted: '#606068', accent: '#4a9a8a', accent2: '#5aaa9a', soft: 'rgba(74,154,138,.10)', hint: 'rgba(212,160,64,.10)', hintBorder: 'rgba(212,160,64,.30)', hintText: '#d4a040', shadow: 'rgba(0,0,0,.45)', pattern: 'linear-gradient(rgba(74,154,138,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(74,154,138,.05) 1px, transparent 1px)' },
+    zzz: { bg: '#f6f5f0', card: '#ffffff', input: '#f2f1ea', border: '#131315', focus: '#fe5000', text: '#131315', secondary: '#4c4c50', muted: '#90908f', accent: '#fe5000', accent2: '#ff6a26', soft: 'rgba(254,80,0,.08)', hint: 'rgba(254,80,0,.07)', hintBorder: 'rgba(254,80,0,.35)', hintText: '#b43a00', shadow: '#131315', pattern: 'repeating-linear-gradient(135deg, rgba(19,19,21,.08) 0 1px, transparent 1px 8px)' },
+  };
+  function applyTheme(key) {
+    const t = THEMES[key] || THEMES.salt;
+    const root = document.documentElement.style;
+    const vars = { '--bg-primary': t.bg, '--bg-card': t.card, '--bg-input': t.input, '--border-color': t.border, '--border-focus': t.focus, '--text-primary': t.text, '--text-secondary': t.secondary, '--text-muted': t.muted, '--accent-primary': t.accent, '--accent-gradient': `linear-gradient(135deg, ${t.accent} 0%, ${t.accent2} 100%)`, '--accent-soft': t.soft, '--hint-bg': t.hint, '--hint-border': t.hintBorder, '--hint-text': t.hintText, '--shadow-card': `0 2px 8px ${t.shadow}`, '--background-pattern': t.pattern };
+    Object.entries(vars).forEach(([name, value]) => root.setProperty(name, value));
+    document.body.dataset.theme = key;
+  }
+
+  function renderStatus(u) {
+    const el = $('update-status');
+    const btn = $('btn-update');
+    el.classList.remove('hot');
+    btn.style.display = 'none';
+    if (!u || u.status === 'idle') el.textContent = '暂无待处理的更新';
+    else if (u.status === 'checking') el.textContent = '正在检查更新…';
+    else if (u.status === 'available') {
+      el.textContent = `发现新版本 v${u.version}`;
+      el.classList.add('hot');
+      btn.style.display = '';
+      btn.textContent = `更新到 v${u.version}…`;
+    }
+    else if (u.status === 'downloading') el.textContent = `正在后台下载 v${u.version}…`;
+    else if (u.status === 'ready') {
+      el.textContent = `v${u.version} 已就绪，托盘菜单可「重启更新」`;
+      el.classList.add('hot');
+    }
+  }
+
+  async function init() {
+    const s = await window.scheduleDesktop.settings.get();
+    applyTheme(s.theme || 'salt');
+    $('theme-select').value = s.theme || 'salt';
+    $('version').textContent = 'v' + s.version;
+    $('site').textContent = s.site;
+    $('autodl').checked = !!s.autoDownload;
+    renderStatus(s.update);
+    if (s.skippedVersion) {
+      $('skip-row').style.display = '';
+      $('skip-ver').textContent = 'v' + s.skippedVersion;
+    }
+    if (!s.packaged) {
+      $('autodl').disabled = true;
+      $('btn-check').disabled = true;
+      $('dev-note').style.display = '';
+    }
+    window.scheduleDesktop.settings.onUpdateStatus(renderStatus);
+  }
+
+  $('theme-select').addEventListener('change', async (e) => {
+    applyTheme(e.target.value);
+    await window.scheduleDesktop.settings.setTheme(e.target.value);
+  });
+
+  $('autodl').addEventListener('change', async (e) => {
+    await window.scheduleDesktop.settings.setAutoDownload(e.target.checked);
+  });
+  $('btn-check').addEventListener('click', async () => {
+    $('btn-check').disabled = true;
+    renderStatus({ status: 'checking' });
+    await window.scheduleDesktop.settings.checkUpdate();
+    // 主进程处理完（无论成功失败 / updaterRef 是否为空）都应发 schedule-update-status 事件；
+    // 但作为兜底（防任何没发事件的边缘情况），await 后主动再拉一次真实状态，避免永远停在 checking
+    try {
+      const s = await window.scheduleDesktop.settings.get();
+      if (s && s.update) renderStatus(s.update);
+    } catch { }
+    $('btn-check').disabled = false;
+  });
+  $('btn-update').addEventListener('click', async () => {
+    const s = await window.scheduleDesktop.settings.get();
+    if (s.update && s.update.status === 'available' && s.update.version) {
+      await window.scheduleDesktop.settings.promptUpdate(s.update.version);
+    }
+  });
+  $('btn-clear-skip').addEventListener('click', async () => {
+    await window.scheduleDesktop.settings.clearSkip();
+    $('skip-row').style.display = 'none';
+  });
+
+  init();
+</script>
+</body>
+</html>

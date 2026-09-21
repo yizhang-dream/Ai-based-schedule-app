@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 自更新下载目录：AppViewModel 下载到 cacheDir/apk/ -->
+    <cache-path name="apk" path="apk/" />
+    <!-- 生成页拍照暂存：MainActivity 拍照落盘到 cacheDir/photos/ -->
+    <cache-path name="photos" path="photos/" />
+</paths>

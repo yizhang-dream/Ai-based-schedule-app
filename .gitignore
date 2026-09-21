@@ -30,3 +30,18 @@ dist-electron/
 # auth storage (accounts, verification tokens)
 data/auth
 .zcode/
+
+# 测试加载器临时产物（loadEsModule/loadWithDeps 编译缓存）
+**/*.__test__.cjs
+**/*.__dep__.cjs
+
+# 工具会话状态目录（勿删——会话期活状态，处置是忽略）
+.v2c/
+.video_agent/
+.mimosa/
+
+# 崩溃转储
+*.stackdump
+
+# UI 冒烟测试截图产物
+/test/ui-smoke-*.png

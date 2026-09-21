@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 网络恢复自动补传（Outbox）：ConnectivityManager 网络回调 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 应用内自更新：调起系统安装器安装下载好的 APK -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 提醒通知（Android 13+ 运行时授权） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 横幅保证：提醒以全屏 intent/heads-up 呈现（被拒时系统降级普通横幅） -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- 开机/系统时间修改后重排提醒 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 精确提醒（Android 12+ 需用户在系统设置授权；无授权自动降级非精确） -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 精确提醒 Android 13+ 通道：日历/闹钟类应用自动授予（14+ 新装 SCHEDULE_EXACT_ALARM 默认拒绝，
+         USE_EXACT_ALARM 补上后 canScheduleExactAlarms() 直接为 true，无需引导页） -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- 提醒自检页：请求忽略电池优化（弹系统确认框；提醒类应用标准实践） -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ScheduleAI">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.ScheduleAI">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- OAuth 回跳 deep link：服务器 native-bridge 302 到 scheduleai://auth?code=… -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="scheduleai" android:host="auth" />
+                <!-- 模拟器验收通道（仅 debug 构建处理）：scheduleai://debug-login?token=… -->
+                <data android:scheme="scheduleai" android:host="debug-login" />
+            </intent-filter>
+            <!-- 日历事件单次导入：日历 App「分享到日程」→ 本应用（ACTION_INSERT/EDIT） -->
+            <intent-filter>
+                <action android:name="android.intent.action.INSERT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/event" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.item/event" />
+            </intent-filter>
+        </activity>
+
+        <!-- 自更新：向系统安装器授予 cache/apk 目录的读取权限 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.limingta.scheduleai.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <receiver
+            android:name=".widget.TodayWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget_info" />
+        </receiver>
+
+        <!-- 提醒到点广播：发通知（ReminderScheduler 调度） -->
+        <receiver
+            android:name=".reminder.ReminderReceiver"
+            android:exported="false" />
+
+        <!-- 开机/替换/改时后重排提醒（需 RECEIVE_BOOT_COMPLETED） -->
+        <receiver
+            android:name=".reminder.RescheduleBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -140,7 +140,7 @@ export default function RulesEditor({ onClose, rules, setRules, origRules, setOr
 
   return (
     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 50, padding: '1rem' }} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
-      <div className="animate-fade-in-up" style={{ borderRadius: '1rem', boxShadow: 'var(--shadow-card-hover)', width: '100%', maxWidth: '40rem', maxHeight: 'calc(100vh - 2rem)', display: 'flex', flexDirection: 'column', overflow: 'hidden', backgroundColor: 'var(--bg-modal)', border: '1px solid var(--border-color)' }}>
+      <div className="animate-fade-in-up" style={{ borderRadius: '1rem', boxShadow: 'var(--shadow-card-hover)', width: '100%', maxWidth: '40rem', maxHeight: 'calc(100vh - 2rem - var(--kb-height, 0px))', /* iOS 键盘弹出时卡片收缩（--kb-height 由 lib/keyboardFix 维护），内部滚动区接管 */ display: 'flex', flexDirection: 'column', overflow: 'hidden', backgroundColor: 'var(--bg-modal)', border: '1px solid var(--border-color)' }}>
         {/* 头部：规则库切换 + 备份 + 关闭 */}
         <div style={{ padding: '1rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>

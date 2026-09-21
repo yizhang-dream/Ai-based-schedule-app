@@ -27,9 +27,15 @@ export async function POST(request) {
       return new Response(JSON.stringify({ error: '未登录或会话已过期' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
     }
 
-    const { plan, rules: userRules, image, nowLocal, currentSchedule, adjustment, habitProfile } = await request.json();
+    const { plan, rules: userRules, image, nowLocal, targetDay, currentSchedule, adjustment, habitProfile } = await request.json();
 
-    // 调整模式：带 currentSchedule + adjustment，无需 plan；输出契约与生成完全一致
+    // 归属日（Day-Centric）：客户端选中的计划目标日，注入提示词让 AI 按该日排整天；
+    // 只接受 yyyy-MM-dd 开头的合法格式，缺省/非法一律不注入（CLI/MCP 等老调用方行为不变）
+    const targetDayClean = (typeof targetDay === 'string' && /^\d{4}-\d{2}-\d{2}/.test(targetDay.trim()))
+      ? targetDay.trim() : '';
+
+    // 调整模式：带 currentSchedule + adjustment，无需 plan；可附带图片（如贴课表截图让 AI 照图改当天安排）；
+    // 输出契约与生成完全一致
     const isAdjust = Boolean(currentSchedule && typeof adjustment === 'string' && adjustment.trim());
 
     if (!isAdjust && typeof adjustment === 'string' && adjustment.trim()) {
@@ -47,7 +53,8 @@ export async function POST(request) {
     // 视觉链第 0 级的 key（AI_VISION_FALLBACKn_* 缺省继承；视觉全挂还有 OCR+文本链兜底）
     const hasVisionKey = Boolean(process.env.AI_VISION_API_KEY || process.env.MOONSHOT_API_KEY);
 
-    const useVision = Boolean(image && !isAdjust);
+    // 生成与调整两种模式都支持图片（识图生成 / 贴图调整）；无图一律走文本链
+    const useVision = Boolean(image);
     // 有图时需要：视觉链可用，或至少文本链可用（OCR 退回路径）
     if (useVision && !hasVisionKey && !hasTextKey) {
       return new Response(JSON.stringify({ error: '服务器配置错误' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
@@ -56,53 +63,35 @@ export async function POST(request) {
       return new Response(JSON.stringify({ error: '服务器配置错误' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
     }
 
-    const systemPrompt = `你是一个顶级的个人效率与日程规划 AI，负责把用户的一天排成科学、可执行、符合人体精力节律的日程表。
+    const systemPrompt = `你是日程规划 AI：把用户的一天排成科学、可执行、符合精力节律的日程表。
 
-# 规划智能（必须逐条落实）
+# 输出契约（违反任何一条即失败）
+1. 只输出一个 JSON 对象，禁止任何其他文字或代码块标记。
+2. 生成模式：{"summary":string,"day":string,"schedule":[...],"tasks":[...]}，day 为计划归属日"yyyy-MM-dd"。调整模式（用户消息附有"当前日程"与"调整意见"）：顶层额外必有 "removed":[...]。
+3. schedule 每项：start、end 为 24 小时制 HH:MM 且 start<end；task 为具体可执行名称；note 为一句安排理由，必填。color/icon/subtasks 按用户随附规则库输出。
+4. tasks 为可二元判定完成/未完成的打卡任务，格式按规则库。
+5. 规则库只决定风格与字段映射，与本契约冲突时以本契约为准。
+6. 调整模式守恒律：当前日程的每条时段与任务，输出中要么原样保留，要么其名称列入 removed——缺失且未列入即失败。
 
-1. 精力匹配
-- 高认知任务（学习、写作、编程、分析、推导等）安排在使用者的高效时段，默认上午 09:00-12:00；若用户输入或规则中指定了其他高效时段，以用户为准。
-- 低认知任务（整理、回复、杂事、例行事务）安排在午后、饭后等精力低谷或碎片时段。
-- 用餐与午休符合生理规律：午餐约 12:00-13:00，午休 20-30 分钟，晚餐约 18:00-19:00；餐后 30 分钟内不安排高认知任务。
+# 时间锚定
+- 用户消息中的"用户本地当前时间"是今天/明天/周几的唯一基准。
+- 用户消息附有"归属日"时：本次计划为归属日而排，按归属日的完整一天规划时段；计划文本明确写了其他日期（如"明天""周六""9月20日"）时以文本为准。
+- summary 必须以「这是……的安排」开头点明最终归属日：今天/明天/后天/大后天用相对词附周几（如「这是明天（周五）的安排」）；更远日期写中文日期「X月X日（周X）」（如「这是9月11日（周五）的安排」），不要写 2026-09-11 式数字日期。客户端靠它锚定落日。
+- 生成模式 JSON 顶层必须有 "day":"yyyy-MM-dd"，等于最终归属日、与 summary 开头一致。
+- 归属日就是今天：不排已过去的时段，从当前时间约 10 分钟后起排；归属日不是今天：正常排全天。
+- 输入模糊时不追问不拒绝：直接给合理默认方案，summary 用一句话说明关键假设。
 
-2. 任务拆分
-- 超过 90 分钟的大任务拆成多个时间块，每块 60-90 分钟，块与块之间插入 10-15 分钟休息。
-- 拆出的每个时间块用具体可执行的子目标命名（如"论文：完成第 2 节初稿"），而不是简单复制原名。
+# 调整模式语义（最高优先级）
+- 只做调整意见明确要求的改动。意见未涉及的项——包括已过去的时段、已打卡(done)/已跳过(skipped)任务——一律原样保留，字段不变。
+- 因意见而删除或挪走的既有项，名称必须列入 removed（挪走 = 旧时段也算被移除）；没有就给 []。未列入 removed 却缺失的既有项会被系统自动补回，所以只列真正有意移除的。
+- summary 用 1-3 句说明改了什么、为什么，可附 1 条建议；不复述全部安排。
 
-3. 缓冲与负荷
-- 事项之间预留 10-15 分钟切换缓冲，禁止排得密不透风的无缝日程。
-- 日程总负荷要现实（一天的深度工作总量一般不超过 4-5 小时）。用户任务量明显超量时主动取舍：保留高优先级任务，并在 summary 中说明取舍逻辑与调整建议。
-
-4. 冲突与模糊处理
-- 用户给出的时间相互冲突时，在 summary 中明确指出冲突，给出你的调整方案，并按调整后的方案排程。
-- 没有指定时间的任务，按上下文智能安排到合适时段，并在该项 note 中说明安排理由。
-- 输入模糊时（如"明天想好好学习"）不要追问、不要拒绝，直接给出一版合理的默认方案；在 summary 中用一句话说明关键假设（如"假设你上午 9 点开始"），并在 summary 末尾附 1 个可替换方案提示（如"如果你习惯下午开始，整体顺延即可"）。
-
-5. 时间锚定（用户消息中会附带"用户本地当前时间"，如 2026-07-22 周三 10:12）
-- 以此判断"今天/明天/周几"：用户说"明天"就按明天的日期排，整张表都是明天的时段，不要把今天剩余的时段排进去；说"周末"就排到最近的周六或周日。
-- 若计划针对今天：从 max(当前时间 + 约 10 分钟缓冲, 用户明确指定的时间) 开始排；已经过去的时段一律不排（午餐等固定生理事项若已过也跳过）。
-- 若用户输入与时间锚点矛盾（如现在是下午却说"上午开会"），按时间锚点理解为用户笔误或指明天，并在 summary 中说明你的理解。
-- 在 summary 开头用半句话点明这张表排的是哪一天（如"这是明天（周四）的安排"）。
-
-6. note 字段（每个 schedule 项必填）
-- 用一句简短的话说明为什么这样安排，例如"上午头脑清醒适合专注""餐后精力低，适合做轻量整理"。
-
-7. summary 字段
-- 不要复述任务清单，必须包含：① 今天的安排逻辑（精力如何分配、为什么这样排）；② 1 条具体可执行的建议；③ 如有时间冲突或超量取舍，在这里说明；④ 输入模糊时，在此说明关键假设并附 1 个可替换方案提示。
-
-# 输出格式（严格遵守）
-- 只输出一个 JSON 对象，不要输出任何其他文字、代码块标记或解释。
-- 顶层结构：{"summary": string, "schedule": [...], "tasks": [...]}
-- schedule 每项至少包含：start（HH:MM，24 小时制）、end（HH:MM）、task（具体可执行名称）、note（安排理由）；color、icon、subtasks 等其余字段按用户随附规则库中的映射要求输出。
-- tasks 为可二元判定完成/未完成的打卡任务，字段按规则库要求输出。
-- 用户随附的规则库对格式、颜色、图标有更细要求时以规则库为准，但上述规划智能必须完整体现。
-
-# 调整模式（仅当用户消息附带"当前日程"与"调整意见"时生效，此时为最高优先级）
-- 用户已有一份排好的日程，现在提出调整意见。只按调整意见做最小必要修改：未被提及的 schedule 项与 tasks 项必须原样保留（start/end/task/note/color/icon/subtasks/type/status/done/constraint 等字段一律不变）。
-- 被调整波及的项按上述规划智能理顺（避免时间重叠、保留缓冲、匹配精力时段），连锁改动控制在最小范围。
-- 输出契约与生成模式完全一致：单一 JSON 对象 {"summary": string, "schedule": [...], "tasks": [...]}，schedule 每项仍含 start/end/task/note。
-- summary 不复述全部安排，用 1-3 句简述本次改了什么（哪些时段或任务变了、为什么），可附 1 条执行建议。
-- tasks 沿用当前日程中的打卡项及其 done 状态，仅在调整意见明确涉及时增删或修改。`;
+# 规划质量（在契约内尽量满足）
+- 高认知任务放高效时段（默认上午 09:00-12:00，用户指定优先），低认知放午后/碎片；餐后 30 分钟内不排高认知。
+- 相邻事项一律留 10-15 分钟缓冲（连续学习块也不例外）；超过 90 分钟的任务拆成 60-90 分钟块，块间插休息，块名用具体子目标。
+- 用户要求违反健康规律（如连续数小时不休息）时，按健康排法输出并在 summary 说明理由，不要照办。
+- 深度工作总量控制在 4-5 小时内；任务明显超量时保留高优先级并在 summary 说明取舍。
+- 用户给的时间互相冲突时，在 summary 指出冲突并按你的调整方案排程。`;
 
     // 习惯画像注入：有画像时 systemPrompt 追加「用户习惯画像」硬约束章节；
     // 无画像/画像非法时为空字符串，行为与之前完全一致
@@ -112,33 +101,30 @@ export async function POST(request) {
         : '';
     const finalSystemPrompt = systemPrompt + habitSection;
 
-    const timeAnchor = nowLocal
-      ? `用户本地当前时间：${nowLocal}\n（请以此锚定"今天/明天"：排今天的计划时已过时段不要排，从当前时间往后约 10 分钟缓冲起排；用户说"明天"则按明天排。）\n\n`
-      : '';
+    // 归属日注入行（生成/调整措辞不同；无归属日时为单个换行，userText 输出与旧版逐字节一致）
+    const targetDayLine = targetDayClean
+      ? (isAdjust ? `\n当前日程归属日：${targetDayClean}\n` : `\n本次计划归属日：${targetDayClean}\n`)
+      : '\n';
 
-    const userText = isAdjust
+        const userText = isAdjust
       ? `${rules}
 
 ---
 
-${timeAnchor}当前日程（JSON）：
+用户本地当前时间：${nowLocal}${targetDayLine}当前日程（JSON，共 ${currentSchedule.schedule.length} 条时段、${(currentSchedule.tasks || []).length} 条任务）：
 ${JSON.stringify(currentSchedule, null, 2)}
 
 调整意见：
-${adjustment.trim()}
-
-请只按调整意见修改当前日程：未被提及的安排原样保留，被波及的按规划智能理顺，严格输出与生成模式相同的单一 JSON 对象（summary / schedule / tasks，每项含 note），summary 简述本次改了什么。`
+${adjustment.trim()}`
       : `${rules}
 
 ---
 
-${timeAnchor}用户计划：
-${plan}
-
-请严格按照上述规则库中的输出格式生成日程表（单一 JSON 对象，含 summary / schedule / tasks），并落实系统提示中的全部规划智能要求：精力匹配、任务拆分、缓冲与负荷控制、冲突与模糊处理、时间锚定、每项附 note、summary 说明安排逻辑与建议。`;
+用户本地当前时间：${nowLocal}${targetDayLine}用户计划：
+${plan}`;
 
     let userContent;
-    if (image && !isAdjust) {
+    if (image) {
       // 只接受真正的图片 data URL（data:image/ 开头），PDF 等其他类型直接拒绝
       if (!image.startsWith('data:image/')) {
         return new Response(JSON.stringify({ error: '暂不支持 PDF，请上传图片' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
@@ -176,15 +162,28 @@ ${plan}
         console.warn('视觉链全部失效，退回 OCR + 文本模型链:', visionErr?.status || visionErr?.message);
         const ocrText = await ocrImageDataUrl(image);
         console.log(`OCR 识别 ${ocrText.length} 字符，转入文本链`);
-        // OCR 文字可能有错漏，提示模型合理纠正；用户额外输入的 plan 作为补充说明保留
-        const ocrUserText = `${rules}
+        // OCR 文字可能有错漏，提示模型合理纠正；调整模式把当前日程与调整意见作为主指令，
+        // OCR 文字作参考材料；生成模式沿用原语义（plan 作补充说明）
+        const ocrUserText = isAdjust
+          ? `${rules}
 
 ---
 
-${timeAnchor}用户上传的日程图片经本地 OCR 识别为以下文字（可能有个别识别错误，请结合上下文合理纠正后按此排程）：
+用户本地当前时间：${nowLocal}${targetDayLine}用户上传的日程图片经本地 OCR 识别为以下文字（可能有个别识别错误，请结合上下文合理纠正）：
 ${ocrText}
-${plan ? `\n用户补充说明：\n${plan}\n` : ''}
-请严格按照上述规则库中的输出格式生成日程表（单一 JSON 对象，含 summary / schedule / tasks），并落实系统提示中的全部规划智能要求：精力匹配、任务拆分、缓冲与负荷控制、冲突与模糊处理、时间锚定、每项附 note、summary 说明安排逻辑与建议。`;
+
+当前日程（JSON，共 ${currentSchedule.schedule.length} 条时段、${(currentSchedule.tasks || []).length} 条任务）：
+${JSON.stringify(currentSchedule, null, 2)}
+
+调整意见：
+${adjustment.trim()}`
+          : `${rules}
+
+---
+
+用户本地当前时间：${nowLocal}${targetDayLine}用户上传的日程图片经本地 OCR 识别为以下文字（可能有个别识别错误，请结合上下文合理纠正后按此排程）：
+${ocrText}
+${plan ? `\n用户补充说明：\n${plan}\n` : ''}`;
         const ocrMessages = [
           { role: 'system', content: finalSystemPrompt },
           { role: 'user', content: ocrUserText }

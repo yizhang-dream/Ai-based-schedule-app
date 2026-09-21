@@ -2,11 +2,15 @@
 import { readUserJson, writeUserJsonAtomic } from '../../../../lib/server/syncFiles';
 import { requireUser } from '../../../../lib/server/session';
 import { pickNewerByUpdatedAt } from '../../../../lib/syncMerge';
+import { ownerMismatch } from '../../../../lib/server/ownerGuard';
 
 export async function PUT(request) {
   try {
     const user = await requireUser();
     if (!user) return Response.json({ error: '未登录或会话已过期' }, { status: 401 });
+    if (ownerMismatch(request.headers.get('x-schedule-owner'), user.id)) {
+      return Response.json({ error: '上行属主与登录会话不一致，已拒绝（请刷新页面重试）' }, { status: 409 });
+    }
 
     const body = await request.json().catch(() => null);
     const profile = body?.habitProfile;

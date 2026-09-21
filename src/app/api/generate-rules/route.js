@@ -4,9 +4,9 @@ import { join } from 'path';
 // 与 generate 共用多级卡顿退回链（此处走非流式逐级退回）
 import { runTextChain } from '../../../lib/ai-chain';
 import { requireUser } from '../../../lib/server/session';
+import { userBackupDir, buildBackupFileName } from '../../../lib/server/ruleBackups';
 
 const RULES_FILE = join(process.cwd(), 'data', 'SCHEDULE_RULES.md');
-const BACKUP_DIR = join(process.cwd(), 'data', 'rule-backups');
 
 function extractName(rules) {
   const match = rules.match(/^# 名称：(.+)$/m);
@@ -46,12 +46,11 @@ export async function POST(request) {
       }
     }
 
-    // 备份当前规则
+    // 备份当前规则（写入当前用户自己的桶，文件名自带 userId；见 lib/server/ruleBackups.js）
     if (baseRules) {
-      try { await mkdir(BACKUP_DIR, { recursive: true }); } catch {}
-      // 加毫秒 + pid 后缀，避免同秒内两次生成（或并发请求）互相覆盖备份
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      await writeFile(join(BACKUP_DIR, `backup-${timestamp}-${process.pid}.md`), baseRules, 'utf-8');
+      const dir = userBackupDir(user.id);
+      try { await mkdir(dir, { recursive: true }); } catch {}
+      await writeFile(join(dir, buildBackupFileName(user.id)), baseRules, 'utf-8');
     }
 
     const systemPrompt = `你是一个专业的规则库编写助手。你会收到当前规则库和用户的需求，请基于当前规则库进行修改，生成新的规则库。

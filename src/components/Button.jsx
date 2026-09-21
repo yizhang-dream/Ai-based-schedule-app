@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 
 // 通用按钮：primary / secondary / ghost，自带 hover 提升、禁用与加载态
-export function Button({ children, onClick, disabled, loading, variant = 'primary', style }) {
+export function Button({ children, onClick, disabled, loading, variant = 'primary', style, title }) {
   const [hover, setHover] = useState(false);
   const isPrimary = variant === 'primary';
   const isGhost = variant === 'ghost';
@@ -12,6 +12,7 @@ export function Button({ children, onClick, disabled, loading, variant = 'primar
     <button
       onClick={onClick}
       disabled={isDisabled}
+      title={title}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{

@@ -23,12 +23,13 @@
   --border-focus: #5a7a48;
   --text-primary: #2a3224;
   --text-secondary: #4e5a44;
-  --text-muted: #8a9680;
+  --text-muted: #68725f; /* AA 4.55：kicker/mono 标签可读性（2026-09-03，原 #8a9680 只有 2.81） */
   --text-inverse: #ffffff;
   --accent-primary: #5a7a48;
   --accent-secondary: #c49a3c;
   --accent-tertiary: #b86848;
-  --accent-gradient: linear-gradient(135deg, #5a7a48 0%, #6b8c56 100%);
+  /* 端点加深一档（原 5a7a48→6b8c56 白字仅 4.87/3.81）：白字 AA 小字 4.5 需全渐变达标 */
+  --accent-gradient: linear-gradient(135deg, #4e6e3e 0%, #5a7a48 100%);
   --accent-secondary-gradient: linear-gradient(135deg, #c49a3c 0%, #d4aa4c 100%);
   --accent-tertiary-gradient: linear-gradient(135deg, #b86848 0%, #c87858 100%);
   --accent-hover: #4e6e3e;
@@ -66,12 +67,13 @@
   --border-focus: #b86878;
   --text-primary: #302428;
   --text-secondary: #6a5458;
-  --text-muted: #a0888c;
+  --text-muted: #83686d; /* AA 4.53（原 #a0888c 2.95） */
   --text-inverse: #ffffff;
   --accent-primary: #b86878;
   --accent-secondary: #d48860;
   --accent-tertiary: #8860a0;
-  --accent-gradient: linear-gradient(135deg, #b86878 0%, #c87888 100%);
+  /* 端点加深一档（原 b86878→c87888 白字仅 3.97/3.23）：白字 AA 小字 4.5 需全渐变达标 */
+  --accent-gradient: linear-gradient(135deg, #a05666 0%, #a85c6c 100%);
   --accent-secondary-gradient: linear-gradient(135deg, #d48860 0%, #e49870 100%);
   --accent-tertiary-gradient: linear-gradient(135deg, #8860a0 0%, #9870b0 100%);
   --accent-hover: #a85c6c;
@@ -109,7 +111,7 @@
   --border-focus: #4a9a8a;
   --text-primary: #e2e0de;
   --text-secondary: #a0a0a4;
-  --text-muted: #606068;
+  --text-muted: #80808a; /* AA 4.52 on card（原 #606068 2.84） */
   --text-inverse: #0e0e10;
   --accent-primary: #4a9a8a;
   --accent-secondary: #d4a040;
@@ -282,6 +284,15 @@ input:focus, textarea:focus {
   outline: none;
 }
 
+/* iOS（仅 iOS 的 -webkit-touch-callout 支持探测）聚焦字号守卫：聚焦元素字号 <16px 时
+   Safari 会强制缩放视口（Chrome 无此行为），输入框越大设计越走样。!important 是为了
+   压过组件里大量内联 fontSize（0.8125rem~0.9375rem）；仅 iOS 命中，其余平台零影响 */
+@supports (-webkit-touch-callout: none) {
+  input, textarea, select {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
 button, a {
   transition: all 0.2s ease;
 }
@@ -306,8 +317,8 @@ button, a {
   --border-focus: #fe5000;
   --text-primary: #131315;
   --text-secondary: #4c4c50;
-  --text-muted: #90908f;
-  --text-inverse: #ffffff;
+  --text-muted: #70706f; /* AA 4.54（原 #90908f 2.93） */
+  --text-inverse: #131315; /* 墨黑：橙渐变上 5.63/6.50（白字仅 3.30/2.86 过不了 AA），漫画墨线语义 */
   --accent-primary: #fe5000;   /* 安全橙（ZZZ 品牌主色） */
   --accent-secondary: #131315; /* 墨黑次强调 */
   --accent-tertiary: #0f52c8;  /* 信息蓝（白底可读深度） */
@@ -393,22 +404,28 @@ button, a {
 }
 
 /* ---- 信号微文案：等宽小号标签，注入频道感（不占组件结构） ---- */
+/* 文字色用 --text-inverse（墨黑）：卡片底是橙色 --accent-gradient（#fe5000→#ff6a26），
+   原用 --accent-primary（橙）对比度仅 1.00/1.15 基本不可见；墨黑实测 5.62/6.49 过 AA 小字 4.5
+   （白字 3.30/2.86 不过，见 --text-inverse 令牌注释） */
 [data-theme="zzz"] .st-header-card::before {
   content: 'SCHEDULE ▶ 今日排程';
   display: block;
   font-family: var(--font-mono);
   font-size: 0.625rem;
   letter-spacing: 0.18em;
-  color: var(--accent-primary);
+  color: var(--text-inverse);
   margin-bottom: 0.5rem;
 }
+/* 文字色用 --text-primary（墨黑）：标签直接压页面纸白底（--bg-primary/--bg-card），
+   原用 --accent-primary（橙 #fe5000）对比度仅 3.02/3.30 过不了 AA 小字 4.5；
+   墨黑实测 17.00/18.56，与 .st-header-card::before 的墨线语言一致（见其令牌注释） */
 [data-theme="zzz"] .st-task-grid::before {
   content: 'MISSIONS ▶ 打卡任务';
   display: block;
   font-family: var(--font-mono);
   font-size: 0.625rem;
   letter-spacing: 0.18em;
-  color: var(--accent-primary);
+  color: var(--text-primary);
 }
 
 /* ---- 强调条：黑橙 hazard 警示斜纹 ---- */
@@ -933,3 +950,111 @@ button, a {
     animation: none !important;
   }
 }
+
+/* ============================================
+   移动视口加固（iOS PWA / Safari 动态地址栏，R1.1）
+   ============================================ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* 100vh 在 Safari 动态地址栏/独立模式下会超出可视高度；dvh 随地址栏收缩（老内核回退 vh） */
+.app-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.app-rail {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* standalone 顶部状态栏与横向刘海不让内容顶进去（mobile-header 仅窄屏显示） */
+.mobile-header {
+  padding-top: var(--safe-top);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+/* 底部 Home Indicator：内容滚动末端留出安全区 */
+.main-scroll-safe {
+  padding-bottom: var(--safe-bottom);
+}
+
+/* 通知落点：被提醒时段行短暂描边闪烁（配合 scrollIntoView 居中） */
+@keyframes reminder-flash {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  25%, 65% { box-shadow: 0 0 0 3px var(--accent-primary); }
+}
+.reminder-flash {
+  animation: reminder-flash 0.9s ease-in-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reminder-flash {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--accent-primary);
+  }
+}
+
+/* 日历页时间中枢双栏（2026-09-03「时间导航体系合并」）：左 = 日期导航（月/周/日），右 = 选中日期的附属统计；窄屏堆叠 */
+.cal-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 68rem) {
+  .cal-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* 周视图独占全宽（2026-09-07 评审 V2）：周时间轴最小宽 46rem，双栏下左列仅 ~34rem 永远放不下
+   （只能横向滚动看到周一~周五）→ 周视图切单栏，统计侧栏顺移到网格下方，7 天一次看全 */
+.cal-cols.cal-week-full {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cal-cols.cal-week-full > aside {
+  max-width: 34rem;
+}
+
+/* 贴纸操作钮（2026-09-07 评审 V3）：常态隐藏（标题优先），悬停 / 键盘聚焦 / 点选贴纸后显现。
+   命中区 24×24（.sticker-act 元素自带 width/height，见 CalendarGrid）；触屏无 hover，
+   点选贴纸 = 等价显现路径（data-selected） */
+.sticker-act {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+[data-sticker]:hover .sticker-act,
+[data-sticker]:focus-within .sticker-act,
+[data-sticker][data-selected="1"] .sticker-act {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sticker-act:hover {
+  color: var(--text-primary) !important;
+  background: var(--bg-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticker-act { transition: none; }
+}
+
+/* 首页移动端事项前置（2026-09-07 评审 V1）：390×844 下首个事项标题曾压到 ~682px——
+   导出行下移到日程之后、刊头/编者按窄屏压缩（展开收起见 ScheduleTemplate .editor-note-*） */
+@media (max-width: 640px) {
+  .home-result-flow { display: flex; flex-direction: column; }
+  .home-result-flow .export-row { order: 1; margin-top: 1.25rem; }
+  .home-result-flow .schedule-main { order: 0; }
+  .home-result-flow .adjust-section { order: 2; }
+  .home-result-flow .regen-panel { order: 3; }
+  .st-header-card { padding: 1.125rem 1.25rem 1rem !important; }
+  .st-header-card h1 { font-size: 1.25rem !important; }
+  .st-header-icon { width: 2.25rem !important; height: 2.25rem !important; }
+  .day-anchor { padding-top: 0.75rem !important; }
+  /* 编者按窄屏 3 行截断，点「展开」看全文（桌面不截断） */
+  .editor-note-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .editor-note-text.open { display: block; }
+  .editor-note-toggle { display: inline-flex; }
+}
+.editor-note-toggle { display: none; }

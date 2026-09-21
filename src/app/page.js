@@ -4,81 +4,48 @@
 // 否则 Next 会把 / 预渲染成静态 HTML（○ Static）并缓存，部署新版后用户持续拿到旧 HTML
 // （旧 HTML 引用旧 chunk hash → 新 build 无对应 chunk → 404 → 白屏）。2026-07-25 修复。
 export const dynamic = 'force-dynamic';
-import { useState, useEffect } from 'react';
-import { Wand2, History, Settings, ImagePlus, SlidersHorizontal, User, CalendarDays, Download } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Wand2, ImagePlus, SlidersHorizontal, CalendarDays, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import ScheduleTemplate from '../components/ScheduleTemplate';
 import ImageUpload from '../components/ImageUpload';
-import HistoryPanel from '../components/HistoryPanel';
+import GenerateGuardDialog from '../components/GenerateGuardDialog';
 import RulesEditor from '../components/RulesEditor';
-import ThemeMenu from '../components/ThemeMenu';
-import UserMenu from '../components/UserMenu';
 import StreamingStatus from '../components/StreamingStatus';
 import ErrorBanner from '../components/ErrorBanner';
 import ExportMenu from '../components/ExportMenu';
 import HabitOnboarding from '../components/HabitOnboarding';
-import { Button, IconButton } from '../components/Button';
-import { saveSchedule, getScheduleHistory, deleteScheduleHistory, pruneSameDayHistory } from '../lib/storage';
+import GeneratePanel from '../components/GeneratePanel';
+import MastheadRail from '../components/MastheadRail';
+import MobileHeader from '../components/MobileHeader';
+import { Button } from '../components/Button';
+import { saveSchedule, getScheduleHistory, saveScheduleTasks } from '../lib/storage';
+import { getAiUndoSnapshot } from '../lib/aiChange';
+import { onStorageOwnerChange } from '../lib/userScope';
+import { carryOverTasks, carryOverTaskRow, getCarryOverDismissed, dismissCarryOver } from '../lib/carryOver';
+import { consumeReminderFocus, isSameReminderDay, flashScheduleItem } from '../lib/reminderFocus';
 import { THEMES, DEFAULT_RULES, formatMsg } from '../lib/constants';
-import { streamSchedule } from '../lib/streaming';
-import { toApiSchedule, dayString, inferScheduleDate, recordDayOf } from '../lib/export';
-import { mergeTasksPreserveDone, findConflictsFromScheduleData, formatConflictsText } from '../lib/editing';
-import { hasHabitProfile, getHabitProfile, learnFromCheckins } from '../lib/habits';
+import { dayString, pickRecordByDay } from '../lib/export';
+import { deriveDayState, formatDayCn, issueMark } from '../lib/dayState';
+import { removeFutureSameName } from '../lib/editing';
+import { hasHabitProfile, getHabitProfile } from '../lib/habits';
 import { pullFromServer } from '../lib/sync';
+import { useForegroundPull } from '../components/useForegroundPull';
+import { useAiFlow } from '../components/useAiFlow';
 
-// ── 一键场景 chips：点击只填入示例输入，用户可改再提交 ──
-const SCENARIOS = [
-  { label: '考试周冲刺', text: '明天考试周冲刺：上午复习数学第 3-5 章，下午刷一套真题并订正错题，晚上背英语单词 100 个，23 点前睡觉。' },
-  { label: '工作日的一天', text: '今天工作日：9 点到公司，上午处理两个需求评审，下午专注写项目代码，18 点下班，晚上健身 40 分钟，睡前读 20 页书。' },
-  { label: '周末充电', text: '周末想好好充电：睡个懒觉，上午去咖啡馆看书，下午学一节网课并整理笔记，晚上做顿好吃的，再看一部电影。' },
-  { label: '项目截止日', text: '后天项目截止，明天全力冲刺：上午完成核心功能开发，下午联调和测试，晚上写文档收尾，中间留好吃饭和休息时间。' },
-];
-
-const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-const pad = (n) => String(n).padStart(2, '0');
-
-// 发给服务端的本地时间锚点：'2026-07-22 周三 10:12'
-const formatNowLocal = (d = new Date()) =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${WEEK_NAMES[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-
-// 刊号式日期标记：VOL.2026 · NO.203（NO 为年内第几天）
-const issueMark = (d) => {
-  const dayOfYear = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
-  return `VOL.${d.getFullYear()} · NO.${dayOfYear}`;
-};
-
-// 左侧报头栏的导航按钮
-function RailButton({ icon: Icon, label, active, onClick }) {
-  const [hover, setHover] = useState(false);
-  return (
-    <button
-      onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        display: 'flex', alignItems: 'center', gap: '0.625rem',
-        width: '100%', padding: '0.5625rem 0.75rem',
-        borderRadius: '0.625rem',
-        border: active ? '1px solid var(--accent-soft-border)' : '1px solid transparent',
-        backgroundColor: active ? 'var(--accent-soft)' : hover ? 'var(--bg-hover)' : 'transparent',
-        color: active ? 'var(--accent-primary)' : hover ? 'var(--text-primary)' : 'var(--text-secondary)',
-        cursor: 'pointer', fontSize: '0.875rem', fontWeight: '600',
-        textAlign: 'left', transition: 'all 0.2s ease',
-      }}
-    >
-      <Icon style={{ width: '0.9375rem', height: '0.9375rem', flexShrink: 0 }} />
-      {label}
-    </button>
-  );
-}
+// 报头/顶栏与生成输入面板的 JSX 已外提（2026-09-21 结构治理，零逻辑变更）：
+// 左栏 + 窄屏顶栏 → components/MastheadRail.jsx、components/MobileHeader.jsx；
+// 生成面板（含 SCENARIOS chips 与 pad 纯函数）→ components/GeneratePanel.jsx。
 
 export default function Home() {
   // 主流程状态
   const [input, setInput] = useState('');
-  const [data, setData] = useState(null);
-  const [currentScheduleId, setCurrentScheduleId] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [streamRaw, setStreamRaw] = useState('');
+  // 展示选中态唯一键 = 日期（2026-09-02 收敛裁定）：不再持有「生成记录」独立状态——
+  // 生成/调整/历史选择/同步/编辑只改 history 与 selectedDay，渲染记录由日期派生（见 history 声明处）
+  const [selectedDay, setSelectedDay] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  });
+  // 主流程状态（loading/error/streamRaw/多轮调整/守卫/撤销提示在 useAiFlow 内）
   const [uploadedImage, setUploadedImage] = useState(null);
   // 生成目标日：默认今天；日历页跳转 /?generate=yyyy-mm-dd 时预置
   const [genDay, setGenDay] = useState(() => {
@@ -89,7 +56,7 @@ export default function Home() {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
   });
-  // 用户是否手动指定目标日（改日期选择器 / 点今天·明天·后天 / 来自 ?generate=）：
+  // 用户是否手动指定目标日（改日期选择器 / 来自 ?generate=）：
   // true → 以手动选择为准；false → 生成后按 AI summary 的"这是明天（周X）的安排"自动识别
   const [genDayExplicit, setGenDayExplicit] = useState(() => {
     try {
@@ -99,26 +66,40 @@ export default function Home() {
     return false;
   });
 
-  // 多轮调整
-  const [adjustInput, setAdjustInput] = useState('');
-  const [adjustError, setAdjustError] = useState('');
-  const [streamMode, setStreamMode] = useState('generate'); // 'generate' | 'adjust'，区分 StreamingStatus 文案
+  // 多轮调整 / 生成守卫 / 被动学习提示的状态在 useAiFlow 内（2026-09-20 外提）
 
-  // 主题 / 规则 / 历史
+  // 主题 / 规则
   const [theme, setTheme] = useState('salt');
   const [showModal, setShowModal] = useState(false);
   const [rules, setRules] = useState('');
   const [origRules, setOrigRules] = useState('');
   const [rulesCustomized, setRulesCustomized] = useState(false); // 用户是否定制过规则（决定是否传 rules 字段）
-  const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState([]);
+  // 展示记录 = 选中日的最新一条（pickRecordByDay 派生）：同一天只可能展示一条，
+  // 打卡/编辑/同步落盘后刷新 history 即自动跟上，杜绝「生成的记录」与「按日期」两套状态漂移
+  const data = useMemo(() => pickRecordByDay(history, selectedDay), [history, selectedDay]);
+  const currentScheduleId = data?.id ?? null;
+  // 日期状态（Day-Centric）：纯函数派生、不持久化。MODIFIED 仅内部状态，不作为用户可见标签
+  const dayState = deriveDayState(data);
+  const refreshHistory = () => setHistory(getScheduleHistory());
   const [toast, setToast] = useState('');
+  const [toastAction, setToastAction] = useState(null); // toast 内动作钮（如「撤销」）
+  const toastTimerRef = useRef(null);
+  // 生成守卫（P0-A）状态在 useAiFlow 内；单步撤销快照留在本组件（挂载/账号切换/前台补拉都要重读）
+  const [aiUndo, setAiUndo] = useState(null);
+  useEffect(() => { setAiUndo(getAiUndoSnapshot()); }, []);
+  // 空状态「创建计划」主按钮聚焦生成输入框用
+  const inputAreaRef = useRef(null);
 
   // 习惯画像：null=未读取（挂载前）、true/false=是否有画像
   const [hasProfile, setHasProfile] = useState(null);
   const [habitSkipped, setHabitSkipped] = useState(false); // 本次会话内跳过问卷
+  // iOS ITP 清存储门控（2026-09-08 打开路径评审）：iOS 浏览器模式 7 天不清会话但清脚本存储，
+  // 隔一两周打开画像/历史为空——若立即渲染「创刊问卷」，已答过的老用户会看到问卷闪回
+  // （首次 pull 成功后 hasProfile 翻 true 问卷才消失）。挂载后给首次 pull 一个宽限窗：
+  // pull 落定（或 1.2s 兜底超时，离线重试耗尽不让新用户久等）才渲染问卷，期间显示同步占位。
+  const [profileGate, setProfileGate] = useState(true);
   const [showHabitSettings, setShowHabitSettings] = useState(false);
-  const [habitNotice, setHabitNotice] = useState(''); // 被动学习修正后的温和提示（小字）
 
   // 报头时钟（客户端挂载后才取值，避免 hydration 不一致）
   const [now, setNow] = useState(null);
@@ -128,20 +109,21 @@ export default function Home() {
     return () => clearInterval(t);
   }, []);
 
-  const notify = (text, success = true) => {
+  const notify = (text, success = true, opts = {}) => {
     setToast(formatMsg(text, success));
-    setTimeout(() => setToast(''), 2500);
+    setToastAction(opts.action || null);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => { setToast(''); setToastAction(null); }, opts.duration || 2500);
+  };
+  const dismissToast = () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(''); setToastAction(null);
   };
 
-  // 生成/调整落盘后检测时段重叠（不阻止保存，仅合并进成功提示；用户可进编辑修正）
-  const notifySavedWithConflicts = (base, scheduleData) => {
-    const conflicts = findConflictsFromScheduleData(scheduleData);
-    notify(conflicts.length > 0 ? base + ' · 时段重叠：' + formatConflictsText(conflicts) : base);
-  };
-
-  // 主题初始化
+  // 主题初始化（读写都套 try/catch：旧 iOS 无痕模式 localStorage 访问直接抛，不能连累挂载）
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme') || 'salt';
+    let savedTheme = 'salt';
+    try { savedTheme = localStorage.getItem('theme') || 'salt'; } catch (e) { /* 存储不可用，用默认主题 */ }
     if (!THEMES[savedTheme]) { setTheme('salt'); document.documentElement.setAttribute('data-theme', 'salt'); }
     else { setTheme(savedTheme); document.documentElement.setAttribute('data-theme', savedTheme); }
   }, []);
@@ -163,11 +145,31 @@ export default function Home() {
   // 同时从服务端拉取同步数据合并到本地缓存；有变化时刷新历史列表与画像状态
   useEffect(() => {
     setHasProfile(hasHabitProfile());
+    setHistory(getScheduleHistory()); // 本地缓存先行：日期派生后挂载即显示当天已有记录（离线也一样）
     pullFromServer().then(({ merged }) => {
-      if (!merged) return;
       setHasProfile(hasHabitProfile());
+      if (merged) setHistory(getScheduleHistory());
+      setProfileGate(false);
+    }).catch(() => { /* 离线静默，本地缓存照常可用 */ setProfileGate(false); });
+    // 账号切换（2026-09-07 F1）：命名空间换了 → 本地缓存/画像/撤销快照全部重读，再向服务端收敛。
+    // 会话未解析前挂载读到的是 anon 空命名空间（旧全局缓存不认领），属主就位后这里补上真数据
+    const offOwner = onStorageOwnerChange(() => {
       setHistory(getScheduleHistory());
-    }).catch(() => { /* 离线静默，本地缓存照常可用 */ });
+      setHasProfile(hasHabitProfile());
+      setAiUndo(getAiUndoSnapshot());
+      pullFromServer().then(({ merged }) => {
+        setHasProfile(hasHabitProfile());
+        if (merged) setHistory(getScheduleHistory());
+        setProfileGate(false);
+      }).catch(() => { setProfileGate(false); });
+    });
+    return offOwner;
+  }, []);
+
+  // 门控兜底超时：pull 离线重试最长 ~5.6s，不让新用户干等问卷
+  useEffect(() => {
+    const t = setTimeout(() => setProfileGate(false), 1200);
+    return () => clearTimeout(t);
   }, []);
 
   // 网络恢复自动重连：弱网场景下首次 pull 常失败，浏览器 online 事件触发后补拉一次，
@@ -186,11 +188,13 @@ export default function Home() {
     return () => window.removeEventListener('online', onOnline);
   }, []);
 
+  useForegroundPull(() => { setHasProfile(hasHabitProfile()); setAiUndo(getAiUndoSnapshot()); setHistory(getScheduleHistory()); });
+
   // 主题切换
   const handleThemeChange = (newTheme) => {
     setTheme(newTheme);
     document.documentElement.setAttribute('data-theme', newTheme);
-    localStorage.setItem('theme', newTheme);
+    try { localStorage.setItem('theme', newTheme); } catch (e) { /* 存储不可用：主题对本次会话仍生效 */ }
   };
 
   // 规则编辑关闭后重新同步"是否定制过规则"
@@ -199,472 +203,229 @@ export default function Home() {
     try { setRulesCustomized(!!localStorage.getItem('currentRules')); } catch { /* ignore */ }
   };
 
-  // AI 返回的 JSON → 内部数据结构
-  const transformResult = (result) => {
-    const scheduleItems = (result.schedule || []).map((item, index) => ({
-      id: index,
-      time: `${item.start} - ${item.end}`,
-      title: item.title || item.task || '未命名',
-      note: item.note || '',
-      color: item.color || 'bg-blue-100 text-blue-700 border-blue-200',
-      iconName: item.icon || item.iconName || 'Sparkles',
-      tasks: item.subtasks || item.tasks || []
-    }));
+  // ── AI 修改流（生成/调整/守卫/撤销）：2026-09-20 外提 src/components/useAiFlow.js（零逻辑变更）──
+  // 状态与处理函数清单见该文件；本组件只做接线（值参数 + 跨块 setter 参数，闭包语义不变）
+  const {
+    loading, error, streamRaw, streamMode,
+    adjustInput, setAdjustInput, adjustError, adjustImage, setAdjustImage,
+    guard, habitNotice,
+    handleGenerate, handleAdjust,
+    handleGuardAdjust, handleGuardOverwrite, handleGuardCancel,
+    handleUndoAi,
+  } = useAiFlow({
+    input, data, genDay, genDayExplicit, selectedDay, uploadedImage, rules, rulesCustomized,
+    notify, dismissToast, refreshHistory,
+    setSelectedDay, setGenDay, setGenDayExplicit, setUploadedImage, setAiUndo,
+  });
 
-    return {
-      header: { title: '今日日程安排', themeIcon: 'Sparkles' },
-      summary: result.summary || '',
-      scheduleData: scheduleItems,
-      taskData: (result.tasks || []).map(task => ({
-        id: task.id,
-        text: task.text,
-        type: task.type || 'daily',
-        status: task.status || '(0/1)',
-        done: task.done || false,
-        constraint: task.constraint || ''
-      }))
+  // ── 昨日遗留（Task Continuity v0）：昨天未完成/未跳过的任务，今天可见可复制 ──
+  // 只在「今天」提示；忽略按天记录（留在昨天 = 不复制，昨天记录不动）
+  const [carryTick, setCarryTick] = useState(0);
+  const carryItems = useMemo(() => {
+    if (!now) return [];
+    if (dayString(selectedDay) !== dayString(now)) return [];
+    return carryOverTasks(history, selectedDay, getCarryOverDismissed(dayString(now)),
+      (data?.taskData || []).map(t => String(t.text || '').trim()));
+  }, [now, history, selectedDay, carryTick]);
+
+  const handleCarryOverApply = () => {
+    if (!now || carryItems.length === 0) return;
+    const tk = dayString(now);
+    const texts = carryItems.map(i => i.text);
+    if (data) {
+      // 已有当天记录：按名追加（同名已存在则跳过），走写入漏斗
+      const existing = new Set((data.taskData || []).map(t => String(t.text).trim()));
+      const additions = texts.filter(x => !existing.has(x)).map((x, i) => carryOverTaskRow(x, Date.now() + i));
+      if (additions.length === 0) {
+        dismissCarryOver(tk, texts); // 全部已在清单里：视作已延续，今天不再提示
+        setCarryTick(t => t + 1);
+        return notify('昨日遗留的任务已在今天清单里');
+      }
+      const ok = saveScheduleTasks(currentScheduleId, [...(data.taskData || []), ...additions], currentScheduleId);
+      if (!ok) return notify('写入失败，请重试', false);
+    } else {
+      // 空天：直接创建一份只含延续任务的记录（与 ICS 导入空天新建同构）
+      saveSchedule({
+        header: { title: '今日日程安排', themeIcon: 'Sparkles', kind: 'manual' },
+        summary: `延续昨日未完成的 ${texts.length} 项任务`,
+        scheduleData: [],
+        taskData: texts.map((x, i) => carryOverTaskRow(x, Date.now() + i)),
+      }, tk);
+    }
+    dismissCarryOver(tk, texts); // 复制过：今天不再提示（复制不是移动，昨天记录不动）
+    refreshHistory();
+    setCarryTick(t => t + 1);
+    notify(`已把 ${texts.length} 项昨日遗留加入今天`);
+  };
+
+  const handleCarryOverKeep = () => {
+    if (!now || carryItems.length === 0) return;
+    dismissCarryOver(dayString(now), carryItems.map(i => i.text));
+    setCarryTick(t => t + 1);
+  };
+
+  // ── 日期锚点翻页 + 移动端滑动切日（Day-Centric：翻日如翻日历）──
+  const shiftDay = (n) => {
+    setSelectedDay(new Date(selectedDay.getFullYear(), selectedDay.getMonth(), selectedDay.getDate() + n));
+    setAdjustImage(null); // 贴图属于当前展示日，切日不携带（防止改错天）
+  };
+  const touchRef = useRef(null);
+  const handleTouchStart = (e) => {
+    if (showModal || guard || showHabitSettings) { touchRef.current = null; return; }
+    const t = e.touches[0];
+    touchRef.current = {
+      x: t.clientX,
+      y: t.clientY,
+      // 输入框内滑动选择文本是正常操作；编辑态切日会丢草稿——都禁用滑动切日
+      ok: !e.target.closest?.('input, textarea, [data-editing="1"], [data-no-swipe]'),
     };
   };
-
-  // 解析流式终帧 JSON，失败时给出明确可重试的错误
-  const parseFinal = (finalContent) => {
-    try {
-      return JSON.parse(finalContent);
-    } catch {
-      throw new Error('AI 返回的内容格式异常，未能解析为日程。请重试一次。');
-    }
+  const handleTouchEnd = (e) => {
+    const s = touchRef.current;
+    touchRef.current = null;
+    if (!s || !s.ok) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    if (Math.abs(dx) < 72 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    shiftDay(dx < 0 ? 1 : -1);
   };
+  const isAnchorToday = dayString(selectedDay) === dayString(now || new Date());
 
-  // 打卡状态尽量以 localStorage 历史中的最新值为准（勾选后页面 state 可能滞后）
-  const freshTaskData = () => {
-    try {
-      return getScheduleHistory().find(h => h.id === currentScheduleId)?.taskData || data?.taskData || [];
-    } catch {
-      return data?.taskData || [];
-    }
-  };
-
-  // 生成日程（SSE 流式）
-  const handleGenerate = async () => {
-    if (!input.trim()) return setError('请输入你的计划');
-    setLoading(true); setError(''); setData(null); setStreamRaw(''); setStreamMode('generate'); setHabitNotice('');
-    try {
-      const finalContent = await streamSchedule(
-        {
-          plan: input,
-          nowLocal: formatNowLocal(),
-          image: uploadedImage || undefined,
-          // 未定制过规则时不传 rules，服务端自动使用默认规则库
-          ...(rulesCustomized ? { rules } : {}),
-          // 习惯画像随请求注入（无画像则不带，服务端行为不变）
-          ...(getHabitProfile() ? { habitProfile: getHabitProfile() } : {}),
-        },
-        (text) => setStreamRaw(prev => prev + text),
-      );
-
-      const transformedData = transformResult(parseFinal(finalContent));
-
-      setData(transformedData);
-      // 目标日：手动指定（?generate=/日期选择器）优先，否则按 AI summary 相对日期词自动识别
-      const targetDayStr = dayString(genDayExplicit ? genDay : inferScheduleDate(transformedData.summary || input, new Date()));
-      const newId = saveSchedule(transformedData, targetDayStr);
-      pruneSameDayHistory(targetDayStr, newId); // 一记录 = 一天：替换当天旧安排
-      setCurrentScheduleId(newId);
-      if (showHistory) setHistory(getScheduleHistory());
-      notifySavedWithConflicts('日程已生成并保存', transformedData.scheduleData);
-      setStreamRaw('');
-
-      // 被动学习：从打卡偏差修正三餐画像；有修正时给一条温和小字提示（不打断）
-      try {
-        const { updated } = learnFromCheckins(getScheduleHistory());
-        if (updated.length > 0) {
-          setHabitNotice(`已根据你的打卡习惯，把${updated.map(u => `${u.label}时间调整为 ${u.to}`).join('、')}`);
-        }
-      } catch (e) {
-        console.warn('习惯画像学习失败（不影响生成）:', e);
-      }
-    } catch (err) {
-      console.error('生成错误:', err);
-      // 网络中断挽救：流断开/超时时若已收到部分内容，尝试解析成可用的日程并保存，
-      // 给用户"网络中断，已为你保留已生成部分"，而不是丢掉全部（弱网下体感差异巨大）
-      if (err?.partialContent) {
-        try {
-          const transformedData = transformResult(parseFinal(err.partialContent));
-          if (transformedData?.summary || (transformedData?.taskData?.length > 0)) {
-            setData(transformedData);
-            const targetDayStr = dayString(genDayExplicit ? genDay : inferScheduleDate(transformedData.summary || input, new Date()));
-            const newId = saveSchedule(transformedData, targetDayStr);
-            pruneSameDayHistory(targetDayStr, newId); // 一记录 = 一天：替换当天旧安排
-            setCurrentScheduleId(newId);
-            if (showHistory) setHistory(getScheduleHistory());
-            setError('网络中断，已为你保留已生成部分（可点「重新生成」补全）');
-            setStreamRaw('');
-            return;
-          }
-        } catch { /* 部分内容也无法解析，走下方常规报错 */ }
-      }
-      setError(err.message || '生成失败，请重试');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 多轮调整：在现有日程基础上按调整意见修改（同一条 SSE 管线）
-  const handleAdjust = async () => {
-    const text = adjustInput.trim();
-    if (!data || !text) return;
-    setLoading(true); setAdjustError(''); setStreamRaw(''); setStreamMode('adjust');
-    try {
-      const finalContent = await streamSchedule(
-        {
-          adjustment: text,
-          // 回传当前日程（含最新打卡状态），契约与 AI 输出一致
-          currentSchedule: toApiSchedule(data, freshTaskData()),
-          nowLocal: formatNowLocal(),
-          ...(rulesCustomized ? { rules } : {}),
-          // 调整同样遵循习惯画像约束
-          ...(getHabitProfile() ? { habitProfile: getHabitProfile() } : {}),
-        },
-        (t) => setStreamRaw(prev => prev + t),
-      );
-
-      const transformedData = transformResult(parseFinal(finalContent));
-      // 打卡状态按 task 名保留
-      transformedData.taskData = mergeTasksPreserveDone(freshTaskData(), transformedData.taskData);
-
-      setData(transformedData);
-      // 调整保持原记录的目标日（day 优先，旧记录无 day 回退 recordDayOf）
-      const targetDayStr = data?.day || dayString(recordDayOf(data, new Date()));
-      const newId = saveSchedule(transformedData, targetDayStr);
-      pruneSameDayHistory(targetDayStr, newId); // 一记录 = 一天：替换当天旧安排
-      setCurrentScheduleId(newId);
-      if (showHistory) setHistory(getScheduleHistory());
-      setAdjustInput('');
-      notifySavedWithConflicts('日程已调整并保存', transformedData.scheduleData);
-      setStreamRaw('');
-    } catch (err) {
-      console.error('调整错误:', err);
-      // 同 handleGenerate：网络中断时挽救已生成的调整结果
-      if (err?.partialContent) {
-        try {
-          const transformedData = transformResult(parseFinal(err.partialContent));
-          if (transformedData?.summary || (transformedData?.taskData?.length > 0)) {
-            transformedData.taskData = mergeTasksPreserveDone(freshTaskData(), transformedData.taskData);
-            setData(transformedData);
-            const targetDayStr = data?.day || dayString(recordDayOf(data, new Date()));
-            const newId = saveSchedule(transformedData, targetDayStr);
-            pruneSameDayHistory(targetDayStr, newId); // 一记录 = 一天：替换当天旧安排
-            setCurrentScheduleId(newId);
-            if (showHistory) setHistory(getScheduleHistory());
-            setAdjustError('网络中断，已为你保留已调整部分');
-            setStreamRaw('');
-            return;
-          }
-        } catch { /* 部分内容也无法解析，走下方常规报错 */ }
-      }
-      setAdjustError(err.message || '调整失败，请重试');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 历史面板
-  const toggleHistory = () => {
-    if (showHistory) {
-      setShowHistory(false);
+  // ── 通知落点（R1.1）：点通知 = 打开被提醒的那一天并闪烁该时段行 ──
+  // 日期收敛后落点即选中态：同天就地闪烁；异天 setSelectedDay 落到那一天再闪烁（不再跳日历页）。
+  // selectedDayRef 防 effect 闭包过期。
+  const selectedDayRef = useRef(selectedDay);
+  selectedDayRef.current = selectedDay;
+  const handleReminderFocus = (focus) => {
+    if (!focus || !focus.day) return;
+    if (isSameReminderDay(dayString(selectedDayRef.current), focus.day)) {
+      flashScheduleItem(focus.itemId);
     } else {
-      setHistory(getScheduleHistory());
-      setShowHistory(true);
+      setSelectedDay(new Date(`${focus.day}T00:00:00`));
+      setAdjustImage(null); // 切日不携带调整附件
+      setTimeout(() => flashScheduleItem(focus.itemId), 350); // 等当日记录渲染完成
     }
   };
-
-  const handleSelectHistory = (item) => {
-    setData(item);
-    setCurrentScheduleId(item.id);
-    setShowHistory(false); // 抽屉模式下选中后收起
-  };
-
-  const handleDeleteHistory = (id) => {
-    deleteScheduleHistory(id);
-    setHistory(h => h.filter(x => x.id !== id));
-    if (currentScheduleId === id) { setData(null); setCurrentScheduleId(null); }
-    notify('记录已删除');
-  };
+  useEffect(() => {
+    const marker = consumeReminderFocus();
+    if (marker) handleReminderFocus(marker);
+    const onFocus = (e) => handleReminderFocus(e.detail);
+    window.addEventListener('scheduleai:reminder-focus', onFocus);
+    return () => window.removeEventListener('scheduleai:reminder-focus', onFocus);
+  }, []);
 
   return (
-    <main style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)', minHeight: '100vh', display: 'flex' }}>
+    <main className="app-root main-scroll-safe" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)', display: 'flex' }}>
 
-      {/* ── 左侧报头栏（桌面端杂志窄栏） ── */}
-      <aside className="rail" style={{
-        position: 'sticky', top: 0, height: '100vh',
-        width: '15rem', flexShrink: 0,
-        flexDirection: 'column',
-        borderRight: '1px solid var(--border-color)',
-        backgroundColor: 'var(--bg-secondary)',
-        transition: 'background-color 0.4s ease',
-      }}>
-        {/* 视觉签名：2px 书脊线 */}
-        <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '2px', background: 'var(--accent-primary)' }} />
-
-        <div style={{ padding: '2rem 1.25rem 1.25rem', display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto' }}>
-          {/* 报头：刊号 + 报名 + 日期 */}
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.14em', color: 'var(--text-muted)', margin: '0 0 0.5rem', textTransform: 'uppercase' }}>
-            {now ? issueMark(now) : 'VOL.— · NO.—'}
-          </p>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', fontWeight: '700', color: 'var(--text-primary)', margin: 0, lineHeight: 1.15, letterSpacing: '-0.01em' }}>
-            Schedule AI
-          </h1>
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.14em', color: 'var(--accent-primary)', margin: '0.375rem 0 0', textTransform: 'uppercase' }}>
-            Daily Planner
-          </p>
-          <p style={{ fontFamily: 'var(--font-display)', fontSize: '0.9375rem', color: 'var(--text-secondary)', margin: '1rem 0 0' }}>
-            {now ? `${now.getMonth() + 1}月${now.getDate()}日 ${WEEK_NAMES[now.getDay()]} · ${pad(now.getHours())}:${pad(now.getMinutes())}` : ''}
-          </p>
-
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.5rem 0 1rem' }} />
-
-          {/* 主导航 */}
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <RailButton icon={History} label="历史记录" active={showHistory} onClick={toggleHistory} />
-            <a href="/calendar" style={{ textDecoration: 'none' }}>
-              <RailButton icon={CalendarDays} label="日历" />
-            </a>
-            <div style={{ padding: '0.5625rem 0.75rem' }}>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-muted)', margin: '0 0 0.5rem', textTransform: 'uppercase' }}>配色</p>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                {Object.entries(THEMES).map(([key, t]) => (
-                  <button key={key} className="st-marker" onClick={() => handleThemeChange(key)} title={t.name} style={{
-                    width: '1.75rem', height: '1.75rem', borderRadius: '50%',
-                    border: theme === key ? '2px solid var(--accent-primary)' : '1px solid var(--border-color)',
-                    backgroundColor: theme === key ? 'var(--accent-soft)' : 'var(--bg-card)',
-                    cursor: 'pointer', fontSize: '0.875rem', lineHeight: 1,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    transition: 'all 0.2s ease',
-                  }}>{t.icon}</button>
-                ))}
-              </div>
-            </div>
-          </nav>
-
-          {/* 高级选项：规则库入口降级到这里 */}
-          <div style={{ marginTop: '1rem' }}>
-            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-muted)', margin: '0 0 0.375rem 0.75rem', textTransform: 'uppercase' }}>高级选项</p>
-            <RailButton icon={User} label="我的习惯" active={showHabitSettings} onClick={() => setShowHabitSettings(true)} />
-            <RailButton icon={Settings} label="规则库" active={showModal} onClick={() => setShowModal(true)} />
-            <a href="/download" style={{ textDecoration: 'none' }}>
-              <RailButton icon={Download} label="下载客户端" />
-            </a>
-          </div>
-
-          {/* 账号入口（固定在 Rail 底部，sticky 永远可见）+ 栏底刊记 */}
-          <div style={{ marginTop: 'auto', paddingTop: '1.5rem' }}>
-            {/* 桌面端主力账号入口：头像+用户名横条，点开下拉菜单 */}
-            <div className="rail-account-entry" style={{ marginBottom: '1rem' }}>
-              <UserMenu variant="rail" />
-            </div>
-            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.1em', color: 'var(--text-muted)', margin: 0 }}>
-              INKSTONE EDITION<br />PRINTED DAILY
-            </p>
-          </div>
-        </div>
-      </aside>
-
-      {/* ── 历史面板（全屏宽抽屉） ── */}
-      <HistoryPanel
-        show={showHistory}
-        history={history}
-        currentScheduleId={currentScheduleId}
-        data={data}
-        onSelect={handleSelectHistory}
-        onDelete={handleDeleteHistory}
-        onClose={() => setShowHistory(false)}
-        notify={notify}
+      {/* ── 左侧报头栏（桌面端杂志窄栏）：2026-09-21 外提 MastheadRail ── */}
+      <MastheadRail
+        now={now}
+        theme={theme}
+        handleThemeChange={handleThemeChange}
+        showModal={showModal}
+        setShowModal={setShowModal}
+        showHabitSettings={showHabitSettings}
+        setShowHabitSettings={setShowHabitSettings}
       />
 
-      {/* ── 右侧主内容区 ── */}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      {/* ── 右侧主内容区（移动端左右滑动 = 切换上/下一天） ── */}
+      <div
+        style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
 
-        {/* 窄屏顶栏（桌面端隐藏，功能与报头栏一致） */}
-        <header className="mobile-header animate-fade-in" style={{
-          position: 'sticky', top: 0, zIndex: 40,
-          backgroundColor: 'var(--bg-primary)',
-          borderBottom: '1px solid var(--border-color)',
-          transition: 'background-color 0.4s ease',
-        }}>
-          <div className="page-header-inner" style={{ maxWidth: '56rem', margin: '0 auto', padding: '0.875rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <button onClick={toggleHistory} className="st-marker" style={{
-                width: '2.5rem', height: '2.5rem',
-                borderRadius: '50%',
-                border: showHistory ? '2px solid var(--accent-primary)' : '1px solid var(--border-color)',
-                backgroundColor: showHistory ? 'var(--accent-soft)' : 'var(--bg-card)',
-                color: showHistory ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-                transition: 'all 0.25s ease',
-                boxShadow: 'var(--shadow-card)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                flexShrink: 0,
-              }} title="历史记录">
-                <History style={{ width: '1rem', height: '1rem' }} />
-              </button>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-                <h1 style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: '1.125rem', fontWeight: '700',
-                  color: 'var(--text-primary)', margin: 0,
-                }}>Schedule AI</h1>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.1em', color: 'var(--text-muted)' }}>
-                  {now ? issueMark(now) : ''}
-                </span>
-              </div>
-            </div>
+        {/* 窄屏顶栏（桌面端隐藏，功能与报头栏一致）：2026-09-21 外提 MobileHeader */}
+        <MobileHeader
+          now={now}
+          theme={theme}
+          handleThemeChange={handleThemeChange}
+          setShowHabitSettings={setShowHabitSettings}
+          setShowModal={setShowModal}
+        />
 
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <IconButton className="st-marker" onClick={() => { window.location.href = '/calendar'; }} title="日历">
-                <CalendarDays style={{ width: '0.9375rem', height: '0.9375rem' }} />
-              </IconButton>
-              <IconButton className="st-marker" onClick={() => { window.location.href = '/download'; }} title="下载客户端">
-                <Download style={{ width: '0.9375rem', height: '0.9375rem' }} />
-              </IconButton>
-              <ThemeMenu theme={theme} onChange={handleThemeChange} />
-              <IconButton className="st-marker" onClick={() => setShowHabitSettings(true)} title="我的习惯">
-                <User style={{ width: '0.9375rem', height: '0.9375rem' }} />
-              </IconButton>
-              <IconButton className="st-marker" onClick={() => setShowModal(true)} title="规则库（高级选项）">
-                <Settings style={{ width: '0.9375rem', height: '0.9375rem' }} />
-              </IconButton>
-              {/* 移动端兜底：<768px 时 Rail 隐藏，header 露出 compact 账号按钮 */}
-              <div className="mobile-account-entry">
-                <UserMenu variant="compact" />
-              </div>
+        {/* ── 日期锚点（一级坐标）：无论从首页/日历/通知落到哪天，顶部都是同一天 ── */}
+        <div className="day-anchor" style={{ maxWidth: '46rem', margin: '0 auto', padding: '1.25rem 1.5rem 0', width: '100%', display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+          <button onClick={() => shiftDay(-1)} title="前一天" className="st-marker" style={{
+            width: '2rem', height: '2rem', borderRadius: '50%', flexShrink: 0,
+            border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)',
+            color: 'var(--text-secondary)', cursor: 'pointer',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s ease',
+          }}><ChevronLeft style={{ width: '0.9375rem', height: '0.9375rem' }} /></button>
+          <p style={{ fontFamily: 'var(--font-display)', fontSize: '1.0625rem', fontWeight: '700', color: 'var(--text-primary)', margin: 0, flex: 1, minWidth: 0 }}>
+            {isAnchorToday && <span style={{ color: 'var(--accent-primary)' }}>今天 · </span>}{formatDayCn(selectedDay)}
+          </p>
+          {!isAnchorToday && (
+            <button onClick={() => { const t = now || new Date(); setSelectedDay(new Date(t.getFullYear(), t.getMonth(), t.getDate())); }} style={{
+              padding: '0.3125rem 0.75rem', borderRadius: '999px', flexShrink: 0,
+              border: '1px solid var(--accent-soft-border)', backgroundColor: 'var(--accent-soft)',
+              color: 'var(--accent-primary)', fontSize: '0.75rem', fontWeight: '600',
+              cursor: 'pointer', transition: 'all 0.2s ease',
+            }}>回到今天</button>
+          )}
+          <button onClick={() => shiftDay(1)} title="后一天" className="st-marker" style={{
+            width: '2rem', height: '2rem', borderRadius: '50%', flexShrink: 0,
+            border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)',
+            color: 'var(--text-secondary)', cursor: 'pointer',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s ease',
+          }}><ChevronRight style={{ width: '0.9375rem', height: '0.9375rem' }} /></button>
+        </div>
+
+        {/* ── 昨日遗留（Task Continuity v0）：昨天的未完成在今天可见；复制不是移动 ── */}
+        {carryItems.length > 0 && (
+          <div style={{ maxWidth: '46rem', margin: '0.75rem auto 0', padding: '0 1.5rem', width: '100%' }}>
+            <div className="animate-fade-in" style={{
+              display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap',
+              padding: '0.5rem 0.875rem', borderRadius: '0.75rem',
+              backgroundColor: 'var(--hint-bg)', border: '1px solid var(--hint-border)',
+            }}>
+              <span style={{ fontSize: '0.8125rem', color: 'var(--hint-text)', fontWeight: '600' }}>
+                昨日遗留 {carryItems.length} 项未完成{carryItems[0] ? `（${carryItems[0].text}${carryItems.length > 1 ? ' 等' : ''}）` : ''}
+              </span>
+              <span style={{ flex: 1 }} />
+              <button className="st-marker" onClick={handleCarryOverApply} style={{
+                padding: '0.3125rem 0.75rem', borderRadius: '0.5rem', flexShrink: 0,
+                border: '1px solid var(--accent-soft-border)', backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent-primary)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer',
+              }}>继续今天</button>
+              <button className="st-marker" onClick={handleCarryOverKeep} title="不复制，昨天的记录保持原样" style={{
+                padding: '0.3125rem 0.75rem', borderRadius: '0.5rem', flexShrink: 0,
+                border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)',
+                color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer',
+              }}>留在昨天</button>
             </div>
           </div>
-        </header>
+        )}
 
-        {/* ── 输入区 ── */}
-        <section className="page-section" style={{ maxWidth: '46rem', margin: '0 auto', padding: '3rem 1.5rem 0', width: '100%' }}>
-          <div className="animate-fade-in-up">
-            {/* 版头：刊题 + 刊号 */}
-            <div className="masthead-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem', gap: '1rem' }}>
-              <div>
-                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.14em', color: 'var(--accent-primary)', margin: '0 0 0.375rem', textTransform: 'uppercase' }}>
-                  Today's Edition
-                </p>
-                <h2 className="page-title" style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: '700', color: 'var(--text-primary)', margin: '0 0 0.375rem', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
-                  Plan your day
-                </h2>
-                <p style={{ fontSize: '0.9375rem', color: 'var(--text-muted)', margin: 0 }}>
-                  一句话也行——描述计划，AI 按精力节律排好这一天
-                </p>
-              </div>
-              <p className="masthead-issue" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-muted)', margin: 0, textAlign: 'right', lineHeight: 1.7, flexShrink: 0 }}>
-                {now ? issueMark(now) : ''}<br />
-                {now ? `${WEEK_NAMES[now.getDay()]} ${pad(now.getHours())}:${pad(now.getMinutes())}` : ''}
-              </p>
-            </div>
-
-            {/* 一键场景 chips + 生成日期选择 */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', flexShrink: 0 }}>场景速写</span>
-              {SCENARIOS.map((s) => (
-                <button
-                  key={s.label}
-                  onClick={() => setInput(s.text)}
-                  disabled={loading}
-                  className="scenario-chip"
-                  style={{
-                    padding: '0.375rem 0.75rem',
-                    borderRadius: '0.625rem',
-                    border: '1px solid var(--border-color)',
-                    backgroundColor: 'var(--bg-card)',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.8125rem', fontWeight: '600',
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    transition: 'all 0.2s ease',
-                  }}
-                >{s.label}</button>
-              ))}
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase', flexShrink: 0, marginLeft: '0.5rem' }}>排入日期{genDayExplicit ? '' : ' · 未指定时按描述自动识别'}</span>
-              <input
-                type="date"
-                value={genDay ? dayString(genDay) : ''}
-                onChange={(e) => { const v = e.target.value; if (v) { setGenDay(new Date(`${v}T00:00:00`)); setGenDayExplicit(true); } }}
-                disabled={loading}
-                style={{
-                  padding: '0.375rem 0.625rem',
-                  borderRadius: '0.625rem',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-card)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8125rem',
-                  fontFamily: 'var(--font-body)',
-                  colorScheme: 'light',
-                }}
+        {/* ── 输入区：空日 = 创建计划主动作；有安排日收进「重新生成」次级面板（入口分流裁定）── */}
+        {!data && (
+          <section className="page-section" style={{ maxWidth: '46rem', margin: '0 auto', padding: '1.25rem 1.5rem 0', width: '100%' }}>
+            <div className="animate-fade-in-up">
+              <GeneratePanel
+                regen={false}
+                now={now} selectedDay={selectedDay} input={input} setInput={setInput} loading={loading}
+                genDay={genDay} genDayExplicit={genDayExplicit} setGenDay={setGenDay} setGenDayExplicit={setGenDayExplicit}
+                uploadedImage={uploadedImage} setUploadedImage={setUploadedImage}
+                handleGenerate={handleGenerate} inputAreaRef={inputAreaRef}
               />
-              {[
-                { label: '今天', delta: 0 },
-                { label: '明天', delta: 1 },
-                { label: '后天', delta: 2 },
-              ].map((q) => {
-                const d = new Date();
-                const target = new Date(d.getFullYear(), d.getMonth(), d.getDate() + q.delta);
-                const active = genDay && dayString(genDay) === dayString(target);
-                return (
-                  <button
-                    key={q.label}
-                    onClick={() => { setGenDay(target); setGenDayExplicit(true); }}
-                    disabled={loading}
-                    style={{
-                      padding: '0.375rem 0.75rem',
-                      borderRadius: '0.625rem',
-                      border: '1px solid' + (active ? ' var(--accent-primary)' : ' var(--border-color)'),
-                      backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-card)',
-                      color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                      fontSize: '0.8125rem', fontWeight: '600',
-                      cursor: loading ? 'not-allowed' : 'pointer',
-                    }}
-                  >{q.label}</button>
-                );
-              })}
+
+              {/* 错误提示（统一风格 + 重试） */}
+              <ErrorBanner
+                message={error}
+                onRetry={!loading && input.trim() ? () => handleGenerate() : undefined}
+              />
+
+              {/* 流式生成状态（打字机式 summary 预览） */}
+              {loading && streamMode === 'generate' && <StreamingStatus raw={streamRaw} mode="generate" />}
             </div>
-
-            <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '1rem', boxShadow: 'var(--shadow-card)', overflow: 'hidden' }}>
-              <textarea value={input} onChange={e => setInput(e.target.value)} placeholder={'例如：上午 9-11 点在图书馆写代码，下午 2-5 点上课...\n或者就一句：明天想好好学习'} style={{ width: '100%', padding: '1.25rem 1.5rem', border: 'none', outline: 'none', backgroundColor: 'transparent', color: 'var(--text-primary)', fontSize: '0.9375rem', lineHeight: 1.7, resize: 'vertical', minHeight: '7rem', fontFamily: 'var(--font-body)' }} rows={4} />
-
-              <div className="input-toolbar" style={{ padding: '0.75rem 1.25rem', borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-secondary)', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--text-muted)' }}>{input.length}</span>
-                  {uploadedImage && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem', fontWeight: '600', color: 'var(--accent-primary)', padding: '0.25rem 0.625rem', borderRadius: '0.625rem', backgroundColor: 'var(--accent-soft)', border: '1px solid var(--accent-soft-border)' }}>
-                      <ImagePlus style={{ width: '0.75rem', height: '0.75rem' }} />已附加
-                      <button onClick={() => setUploadedImage(null)} style={{ marginLeft: '0.125rem', padding: 0, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.875rem', lineHeight: 1 }}>×</button>
-                    </div>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                  <ImageUpload onImageSelect={setUploadedImage} compact />
-                  <Button onClick={handleGenerate} disabled={loading || !input.trim()} loading={loading}>
-                    <Wand2 style={{ width: '0.9375rem', height: '0.9375rem' }} /><span>生成日程</span>
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {/* 错误提示（统一风格 + 重试） */}
-            <ErrorBanner
-              message={error}
-              onRetry={!loading && input.trim() ? handleGenerate : undefined}
-            />
-
-            {/* 流式生成状态（打字机式 summary 预览） */}
-            {loading && streamMode === 'generate' && <StreamingStatus raw={streamRaw} mode="generate" />}
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* ── 日程结果 / 空状态 ── */}
         {data ? (
-          <div style={{ marginTop: '2rem', paddingBottom: '3rem' }}>
-            {/* 导出菜单（ICS / PNG / 复制文本）+ 习惯学习温和提示 */}
+          <div className="home-result-flow" style={{ marginTop: '2rem', paddingBottom: '3rem' }}>
+            {/* 导出菜单（ICS / PNG / 复制文本）+ 习惯学习温和提示（≤640px 时排在日程之后，事项前置） */}
             <div className="export-row" style={{ maxWidth: '46rem', margin: '0 auto 1rem', padding: '0 1.5rem', display: 'flex', justifyContent: habitNotice ? 'space-between' : 'flex-end', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
               {habitNotice && (
                 <p className="animate-fade-in" style={{
@@ -676,19 +437,39 @@ export default function Home() {
                   padding: '0.375rem 0.75rem',
                 }}>📈 {habitNotice}</p>
               )}
+              {/* 单步撤销常驻入口（toast 消失后仍可撤销；只对当前展示的这条 AI 修改有效） */}
+              {aiUndo && aiUndo.recordId === currentScheduleId && (
+                <button className="st-marker" onClick={handleUndoAi} title={`撤销最近一次 AI 修改（${aiUndo.summaryText || '恢复原安排'}）`} style={{
+                  padding: '0.375rem 0.75rem', borderRadius: '0.625rem',
+                  border: '1px dashed var(--border-color)', backgroundColor: 'var(--bg-card)',
+                  color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer',
+                }}>↩ 撤销上次 AI 修改</button>
+              )}
               <ExportMenu data={data} scheduleId={currentScheduleId} notify={notify} />
             </div>
 
+            <div className="schedule-main">
             <ScheduleTemplate
               key={currentScheduleId}
               data={data}
               scheduleId={currentScheduleId}
-              onUpdate={(newData) => {
-                setData(newData);
-                if (showHistory) setHistory(getScheduleHistory());
-                notify('修改已保存');
+              onUpdate={(_newData, meta) => {
+                refreshHistory(); // ScheduleTemplate 已通过漏斗原地持久化（同 id）；刷新 history 派生即更新
+                // A5：保存含「已开始且错过提醒宽限窗」的时段时，提示必须并进这一句——
+                // 首页 toast 是单槽替换式（setToast 覆盖 + 重置计时），直发 notify 会被本句顶掉。
+                notify(meta?.missedStarted?.length ? '修改已保存 · 该时段已开始，本次不提醒' : '修改已保存');
+              }}
+              onTaskChecked={(text) => {
+                // 勾选向后清理（2026-09-11 裁定：同名任务不该存在）：移除未来日期的同名任务
+                const updates = removeFutureSameName(history, dayString(selectedDay), text);
+                for (const rec of updates) saveScheduleTasks(rec.id, rec.taskData, rec.id);
+                if (updates.length) {
+                  refreshHistory();
+                  notify(`已从后 ${updates.length} 天移除同名「${String(text).trim()}」`);
+                }
               }}
             />
+            </div>
 
             {/* ── 多轮调整：改日程不用重头来 ── */}
             <section className="adjust-section" style={{ maxWidth: '46rem', margin: '1.75rem auto 0', padding: '0 1.5rem', width: '100%' }}>
@@ -727,12 +508,19 @@ export default function Home() {
                         outline: 'none',
                       }}
                     />
+                    <ImageUpload onImageSelect={setAdjustImage} compact disabled={loading} />
                     <Button onClick={handleAdjust} disabled={loading || !adjustInput.trim()} loading={loading && streamMode === 'adjust'}>
                       <SlidersHorizontal style={{ width: '0.9375rem', height: '0.9375rem' }} /><span>调整</span>
                     </Button>
                   </div>
+                  {adjustImage && (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem', fontWeight: '600', color: 'var(--accent-primary)', padding: '0.25rem 0.625rem', borderRadius: '0.625rem', backgroundColor: 'var(--accent-soft)', border: '1px solid var(--accent-soft-border)', margin: '0.5rem 0 0' }}>
+                      <ImagePlus style={{ width: '0.75rem', height: '0.75rem' }} />已附加图片，AI 会看图调整
+                      <button onClick={() => setAdjustImage(null)} style={{ marginLeft: '0.125rem', padding: 0, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.875rem', lineHeight: 1 }}>×</button>
+                    </div>
+                  )}
                   <p style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', margin: '0.5rem 0 0' }}>
-                    未提及的安排保持不变，只改你说的那部分；打卡进度按任务名保留。
+                    未提及的安排保持不变，只改你说的那部分；打卡进度按任务名保留。可附图片（课表 / 会议截图），AI 会看图调整。
                   </p>
                 </div>
               </div>
@@ -747,23 +535,64 @@ export default function Home() {
               {/* 调整中的流式状态 */}
               {loading && streamMode === 'adjust' && <StreamingStatus raw={streamRaw} mode="adjust" />}
             </section>
+
+              {/* ── 重新生成（次级动作）：折叠面板，生成前会过守卫确认 ── */}
+              <details
+                className="regen-panel"
+                open={(loading && streamMode === 'generate') || error ? true : undefined}
+                style={{ maxWidth: '46rem', margin: '1.75rem auto 3rem', padding: '0 1.5rem', width: '100%' }}
+              >
+                <summary style={{
+                  display: 'flex', alignItems: 'center', gap: '0.5rem',
+                  padding: '0.625rem 1rem', borderRadius: '0.75rem',
+                  border: '1px dashed var(--border-color)', backgroundColor: 'var(--bg-card)',
+                  color: 'var(--text-secondary)', fontSize: '0.8125rem', fontWeight: '600',
+                  cursor: 'pointer', listStyle: 'none', transition: 'all 0.2s ease',
+                }}>
+                  <Wand2 style={{ width: '0.875rem', height: '0.875rem', color: 'var(--text-muted)' }} />
+                  重新生成{formatDayCn(selectedDay)}的安排
+                </summary>
+                <div style={{ paddingTop: '1.25rem' }}>
+                  <GeneratePanel
+                    regen
+                    now={now} selectedDay={selectedDay} input={input} setInput={setInput} loading={loading}
+                    genDay={genDay} genDayExplicit={genDayExplicit} setGenDay={setGenDay} setGenDayExplicit={setGenDayExplicit}
+                    uploadedImage={uploadedImage} setUploadedImage={setUploadedImage}
+                    handleGenerate={handleGenerate} inputAreaRef={inputAreaRef}
+                  />
+
+                  <ErrorBanner
+                    message={error}
+                    onRetry={!loading && input.trim() ? () => handleGenerate() : undefined}
+                  />
+                  {loading && streamMode === 'generate' && <StreamingStatus raw={streamRaw} mode="generate" />}
+                </div>
+              </details>
           </div>
         ) : (
           !loading && (
             hasProfile === false && !habitSkipped ? (
-              // 首次「创刊问卷」：无画像时替换空状态版面
-              <div className="animate-fade-in-up" style={{ maxWidth: '46rem', margin: '0 auto', padding: '3rem 1.5rem 3rem', width: '100%' }}>
-                <HabitOnboarding
-                  mode="onboarding"
-                  onSave={() => {
-                    setHasProfile(true);
-                    notify('习惯画像已保存，开始规划吧');
-                    // 问卷完成后与服务端收敛一次（新画像 push 已由写入钩子触发）
-                    pullFromServer().catch(() => { /* 离线静默 */ });
-                  }}
-                  onSkip={() => setHabitSkipped(true)}
-                />
-              </div>
+              // 首次「创刊问卷」：无画像时替换空状态版面。
+              // profileGate 落定前不渲染问卷——老用户存储被 ITP 清掉时先显示同步占位，
+              // 等首次 pull 确认真没画像再出问卷（防「问卷闪回」，见 profileGate 声明处注释）
+              profileGate ? (
+                <div style={{ maxWidth: '46rem', margin: '0 auto', padding: '3rem 1.5rem', width: '100%', textAlign: 'center' }}>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Syncing · 正在取回你的安排…</p>
+                </div>
+              ) : (
+                <div className="animate-fade-in-up" style={{ maxWidth: '46rem', margin: '0 auto', padding: '3rem 1.5rem 3rem', width: '100%' }}>
+                  <HabitOnboarding
+                    mode="onboarding"
+                    onSave={() => {
+                      setHasProfile(true);
+                      notify('习惯画像已保存，开始规划吧');
+                      // 问卷完成后与服务端收敛一次（新画像 push 已由写入钩子触发）
+                      pullFromServer().catch(() => { /* 离线静默 */ });
+                    }}
+                    onSkip={() => setHabitSkipped(true)}
+                  />
+                </div>
+              )
             ) : (
             <div className="animate-fade-in-up stagger-2" style={{ maxWidth: '46rem', margin: '0 auto', padding: '3.5rem 1.5rem 3rem', width: '100%' }}>
               {/* 空状态：书脊线引导版面 */}
@@ -775,7 +604,7 @@ export default function Home() {
                   让一天有章法
                 </p>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.8, maxWidth: '26rem' }}>
-                  写下今天的安排，哪怕只有一句模糊的想法。AI 会补上合理的假设，把它排成一张可执行的时间轴。
+                  写下{isAnchorToday ? '今天' : formatDayCn(selectedDay)}的安排，哪怕只有一句模糊的想法。AI 会补上合理的假设，把它排成一张可执行的时间轴。
                 </p>
               </div>
 
@@ -793,7 +622,21 @@ export default function Home() {
                 ))}
               </div>
 
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--text-muted)', margin: '1.5rem 0 0', letterSpacing: '0.06em' }}>
+              {/* 入口分流（裁定）：空日主按钮 = 创建计划，次级 = 手写 / 从日历导入。
+                  手写 = 日历日视图的 DayEditor（日历是唯一日期导航器，编辑器住在那里） */}
+              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <Button onClick={() => inputAreaRef.current?.focus()}>
+                  <Wand2 style={{ width: '0.9375rem', height: '0.9375rem' }} />创建{isAnchorToday ? '今天' : formatDayCn(selectedDay)}的计划
+                </Button>
+                <Button variant="ghost" onClick={() => { window.location.href = `/calendar?date=${dayString(selectedDay)}`; }}>
+                  <Pencil style={{ width: '0.875rem', height: '0.875rem' }} />直接手写这一天
+                </Button>
+                <Button variant="ghost" onClick={() => { window.location.href = '/calendar'; }}>
+                  <CalendarDays style={{ width: '0.9375rem', height: '0.9375rem' }} />从日历导入
+                </Button>
+              </div>
+
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--text-muted)', margin: '1.25rem 0 0', letterSpacing: '0.06em' }}>
                 不知道从哪开始？点上方「场景速写」一键填入示例。
               </p>
             </div>
@@ -804,10 +647,25 @@ export default function Home() {
 
       {/* ── Toast ── */}
       {toast && (
-        <div className="animate-toast" style={{ position: 'fixed', top: '1rem', left: '50%', transform: 'translateX(-50%)', zIndex: 60, padding: '0.625rem 1.25rem', borderRadius: '0.625rem', fontSize: '0.8125rem', fontWeight: '500', backgroundColor: toast.includes('✅') ? 'var(--success-bg)' : 'var(--danger-bg)', border: `1px solid ${toast.includes('✅') ? 'var(--success-border)' : 'var(--danger-border)'}`, color: toast.includes('✅') ? 'var(--success-text)' : 'var(--danger-text)', boxShadow: 'var(--shadow-card-hover)', maxWidth: 'calc(100vw - 2rem)' }}>
-          {toast}
+        <div className="animate-toast" style={{ position: 'fixed', top: '1rem', left: '50%', transform: 'translateX(-50%)', zIndex: 60, padding: '0.625rem 1.25rem', borderRadius: '0.625rem', fontSize: '0.8125rem', fontWeight: '500', backgroundColor: toast.includes('✅') ? 'var(--success-bg)' : 'var(--danger-bg)', border: `1px solid ${toast.includes('✅') ? 'var(--success-border)' : 'var(--danger-border)'}`, color: toast.includes('✅') ? 'var(--success-text)' : 'var(--danger-text)', boxShadow: 'var(--shadow-card-hover)', maxWidth: 'calc(100vw - 2rem)', display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+          <span>{toast}</span>
+          {toastAction && (
+            <button onClick={() => { const a = toastAction; dismissToast(); a.onClick(); }} className="st-marker" style={{
+              flexShrink: 0, padding: '0.25rem 0.75rem', borderRadius: '0.5rem',
+              border: '1px solid currentColor', backgroundColor: 'transparent',
+              color: 'inherit', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer',
+            }}>{toastAction.label}</button>
+          )}
         </div>
       )}
+
+      {/* ── 生成守卫（P0-A）：目标日已有安排的三选项状态卡（无草稿、无二次确认） ── */}
+      <GenerateGuardDialog
+        guard={guard}
+        onAdjust={handleGuardAdjust}
+        onOverwrite={handleGuardOverwrite}
+        onCancel={handleGuardCancel}
+      />
 
       {/* ── 规则设置模态（高级选项） ── */}
       {showModal && (
@@ -860,6 +718,9 @@ export default function Home() {
           background-color: var(--accent-soft) !important;
           color: var(--accent-primary) !important;
         }
+        .regen-panel { display: block; }
+        .regen-panel summary::-webkit-details-marker { display: none; }
+        .regen-panel summary:hover { border-color: var(--accent-soft-border) !important; color: var(--accent-primary) !important; }
         @media (max-width: 640px) {
           .page-header-inner { padding: 0.75rem 1rem !important; }
           .page-section { padding: 1.75rem 1rem 0 !important; }

@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server';
 import { readdir, readFile } from 'fs/promises';
 import { join } from 'path';
 import { requireUser } from '../../../lib/server/session';
-
-const BACKUP_DIR = join(process.cwd(), 'data', 'rule-backups');
+import { userBackupDir, quarantineLegacyBackups } from '../../../lib/server/ruleBackups';
 
 function extractName(rules) {
   const match = rules.match(/^# 名称：(.+)$/m);
@@ -15,7 +14,10 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: '未登录或会话已过期' }, { status: 401 });
 
   try {
-    const files = await readdir(BACKUP_DIR).catch(() => []);
+    // 旧全局目录存量一次性归入 quarantine 终态（幂等）；此后只读当前用户自己的桶
+    await quarantineLegacyBackups();
+    const dir = userBackupDir(user.id);
+    const files = await readdir(dir).catch(() => []);
     const backups = await Promise.all(
       files
         .filter(f => f.endsWith('.md'))
@@ -23,7 +25,7 @@ export async function GET() {
         .reverse()
         .slice(0, 10)
         .map(async (f) => {
-          const content = await readFile(join(BACKUP_DIR, f), 'utf-8');
+          const content = await readFile(join(dir, f), 'utf-8');
           const filename = f.replace('.md', '');
           const match = f.match(/backup-(.+)\.md/);
           const name = extractName(content);

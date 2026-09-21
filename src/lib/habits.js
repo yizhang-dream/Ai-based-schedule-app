@@ -1,10 +1,11 @@
 // 习惯画像系统：数据层
-// - habitProfile 存 localStorage（键名 habitProfile）
+// - habitProfile 存 localStorage（键经账号作用域化，同 F1：多账号缓存隔离）
 // - formatHabitPrompt 同时被前端（page.js 预览/测试）与服务端 generate 路由 import，
 //   保证 prompt 注入文本只有一份生成逻辑
 // - learnFromCheckins 被动学习：从打卡偏差修正三餐时间
+import { scopedKey } from './userScope';
 
-const STORAGE_KEY = 'habitProfile';
+const STORAGE_KEY = 'habitProfile'; // 实际读写键 = scopedKey(STORAGE_KEY)
 
 // 三餐关键词 → 餐别字段
 const MEAL_FIELDS = [
@@ -54,7 +55,7 @@ export function getHabitProfile() {
   const storage = getStorage();
   if (!storage) return null;
   try {
-    const raw = storage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(scopedKey(STORAGE_KEY));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : null;
@@ -74,7 +75,7 @@ export function saveHabitProfile(profile) {
     updatedAt: new Date().toISOString(),
   };
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    storage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(toSave));
     onHabitChange?.();
     return true;
   } catch (e) {

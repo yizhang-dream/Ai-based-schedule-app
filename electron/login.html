@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · 日程志</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@0,400;0,500&display=swap" rel="stylesheet">
+<style>
+  /* 与应用 Salt「Sage Garden」主题同源：纸感底 + 鼠尾草绿 + 琥珀点缀 */
+  :root {
+    --bg-primary: #f2f4ee;
+    --bg-card: #ffffff;
+    --bg-input: #edf0e8;
+    --border-color: #c8d0bc;
+    --border-focus: #5a7a48;
+    --text-primary: #2a3224;
+    --text-secondary: #4e5a44;
+    --text-muted: #8a9680;
+    --accent-primary: #5a7a48;
+    --accent-gradient: linear-gradient(135deg, #5a7a48 0%, #6b8c56 100%);
+    --accent-hover: #4e6e3e;
+    --accent-soft: rgba(90, 122, 72, 0.08);
+    --hint-bg: rgba(196, 154, 60, 0.08);
+    --hint-border: rgba(196, 154, 60, 0.25);
+    --hint-text: #7a6220;
+    --danger-bg: #f8eeee;
+    --danger-border: #e8c0c0;
+    --danger-text: #b04040;
+    --shadow-card: 0 1px 3px rgba(42, 50, 36, 0.04), 0 6px 16px rgba(42, 50, 36, 0.03);
+    --font-display: 'Crimson Pro', 'Songti SC', 'SimSun', serif;
+    --font-body: 'DM Sans', -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: var(--font-body);
+    background: var(--bg-primary);
+    background-image: var(--background-pattern);
+    background-size: 22px 22px;
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    -webkit-user-select: none;
+  }
+  /* Salt 动态层：破土生长入场（与应用 salt-grow 同源） */
+  @keyframes salt-grow {
+    0% { opacity: 0; transform: translateY(12px) scaleY(0.94) rotate(-0.8deg); }
+    55% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scaleY(1) rotate(0deg); }
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    width: 100%;
+    max-width: 380px;
+    padding: 40px 36px 32px;
+    transform-origin: 50% 100%;
+    animation: salt-grow 0.9s ease-in-out both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card { animation: none; }
+  }
+  .brand { text-align: center; margin-bottom: 28px; }
+  .brand h1 {
+    font-family: var(--font-display);
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text-primary);
+  }
+  .brand h1 em { font-style: normal; color: var(--accent-primary); }
+  /* kicker：与应用刊头约定一致（mono 小号大写宽字距） */
+  .brand p {
+    margin-top: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px; color: var(--text-muted);
+    letter-spacing: 0.16em; text-transform: uppercase;
+  }
+  .banner {
+    display: none;
+    font-size: 13px;
+    line-height: 1.6;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+  }
+  .banner.show { display: block; animation: slide-in 0.25s ease; }
+  .banner.hint { background: var(--hint-bg); border: 1px solid var(--hint-border); color: var(--hint-text); }
+  .banner.error { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-text); }
+  @keyframes slide-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 0 0 6px 2px; }
+  input {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 14.5px;
+    color: var(--text-primary);
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 11px 14px;
+    margin-bottom: 16px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    -webkit-user-select: text;
+  }
+  input:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-soft); }
+  button {
+    width: 100%;
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #fff;
+    background: var(--accent-gradient);
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 4px;
+    cursor: pointer;
+    /* Salt 按钮语言：放缓反馈，hover 轻轻抬起，按压沉回 */
+    transition: all 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  button:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(42, 50, 36, 0.08), 0 12px 28px rgba(42, 50, 36, 0.06); }
+  button:active { transform: translateY(0) scale(0.98); transition-duration: 0.08s; box-shadow: none; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .note { margin-top: 20px; text-align: center; font-size: 12px; color: var(--text-muted); line-height: 1.7; }
+  .note code { font-family: 'JetBrains Mono', monospace; font-size: 11px; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+  .shake { animation: shake 0.3s ease; }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+</style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="brand">
+      <h1>日程<em>志</em></h1>
+      <p>SCHEDULE AI · 桌面端</p>
+    </div>
+
+    <div class="banner hint" id="banner-hint"></div>
+    <div class="banner error" id="banner-error"></div>
+
+    <form id="f">
+      <label for="u">账号</label>
+      <input id="u" type="text" autocomplete="username" placeholder="站点访问账号" required autofocus>
+      <label for="p">密码</label>
+      <input id="p" type="password" autocomplete="current-password" placeholder="站点访问密码" required>
+      <button type="submit" id="btn">登 录</button>
+    </form>
+
+    <p class="note" id="note">凭据仅保存在本机 <code>client-config.json</code><br>用于自动通过站点访问验证</p>
+  </div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get('theme') || 'salt';
+  const themeVars = {
+    salt: ['#f2f4ee','#ffffff','#edf0e8','#c8d0bc','#5a7a48','#2a3224','#4e5a44','#8a9680','#6b8c56','rgba(90,122,72,.08)','radial-gradient(rgba(90,122,72,.05) 1px, transparent 1.5px)'],
+    sugar: ['#f6f2f0','#ffffff','#f2ece8','#d8cdc6','#b86878','#302428','#6a5458','#a0888c','#c87888','rgba(184,104,120,.08)','radial-gradient(rgba(184,104,120,.05) 1px, transparent 1.5px)'],
+    vinegar: ['#0e0e10','#18181e','#1e1e24','#2a2a34','#4a9a8a','#e2e0de','#a0a0a4','#606068','#5aaa9a','rgba(74,154,138,.10)','linear-gradient(rgba(74,154,138,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(74,154,138,.05) 1px, transparent 1px)'],
+    zzz: ['#f6f5f0','#ffffff','#f2f1ea','#131315','#fe5000','#131315','#4c4c50','#90908f','#ff6a26','rgba(254,80,0,.08)','repeating-linear-gradient(135deg, rgba(19,19,21,.08) 0 1px, transparent 1px 8px)'],
+  };
+  const tv = themeVars[theme] || themeVars.salt;
+  ['--bg-primary','--bg-card','--bg-input','--border-color','--accent-primary','--text-primary','--text-secondary','--text-muted','--accent-hover','--accent-soft','--background-pattern'].forEach((name, i) => document.documentElement.style.setProperty(name, tv[i]));
+  document.documentElement.style.setProperty('--accent-gradient', `linear-gradient(135deg, ${tv[4]} 0%, ${tv[8]} 100%)`);
+  const reason = params.get('reason');
+  const hint = document.getElementById('banner-hint');
+  if (reason === 'first-run') {
+    hint.textContent = '首次使用，请输入站点账号密码完成登录。';
+    hint.classList.add('show');
+  } else if (reason === 'manual') {
+    hint.textContent = '重新输入账号密码，将覆盖本机已保存的凭据。';
+    hint.classList.add('show');
+  } else if (reason === 'auth-failed') {
+    hint.textContent = '登录已失效或密码已修改，请重新登录。';
+    hint.classList.add('show');
+  }
+
+  const form = document.getElementById('f');
+  const btn = document.getElementById('btn');
+  const errBox = document.getElementById('banner-error');
+  const card = document.getElementById('card');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errBox.classList.remove('show');
+    btn.disabled = true;
+    btn.textContent = '登录中…';
+    try {
+      const res = await window.scheduleDesktop.login(
+        document.getElementById('u').value.trim(),
+        document.getElementById('p').value,
+      );
+      if (!res?.ok) {
+        errBox.textContent = res?.error || '登录失败，请重试';
+        errBox.classList.add('show');
+        card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+      }
+      // ok 时主进程会直接把窗口导航到站点，无需此处处理
+    } catch {
+      errBox.textContent = '登录流程异常，请重启客户端';
+      errBox.classList.add('show');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '登 录';
+    }
+  });
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 // 只有放行的请求记录时间戳；被拒请求不计数（拒绝不该延长封禁）
 import { promises as fs } from 'fs';
 import path from 'path';
+import { withFileLock } from './fileLock';
 
 // 与 authStore 相同的目录推导。不从 authStore import——
 // 测试加载器 loadlib.mjs 单文件转 CJS，模块间相对 import 无法解析，独立可加载性优先
@@ -81,24 +82,28 @@ async function writeStateAtomic(state) {
 }
 
 // 三维度组合判定 + 持久化。IP 拿不到时跳过 IP 维度（邮箱+全局仍生效）。
+// 判定与写回在同一文件锁内完成：并发双发时第二个请求必须看到第一个已记录的时间戳
+// （否则冷却/窗口双花），见 lib/server/fileLock.js。
 export async function checkEmailSignin({ email, ip, now = Date.now() }) {
-  const state = pruneState(await readState(), now);
-  const checks = [
-    { key: `email:${String(email || '').trim().toLowerCase()}`, rule: EMAIL_RULE },
-    ...(ip ? [{ key: `ip:${ip}`, rule: IP_RULE }] : []),
-    { key: 'global', rule: GLOBAL_RULE },
-  ];
-  for (const { key, rule } of checks) {
-    const r = evaluateRateLimit(state, key, now, rule);
-    if (!r.allowed) {
-      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(r.retryAfterMs / 1000)) };
+  return withFileLock(path.join(AUTH_DIR, STATE_FILE), async () => {
+    const state = pruneState(await readState(), now);
+    const checks = [
+      { key: `email:${String(email || '').trim().toLowerCase()}`, rule: EMAIL_RULE },
+      ...(ip ? [{ key: `ip:${ip}`, rule: IP_RULE }] : []),
+      { key: 'global', rule: GLOBAL_RULE },
+    ];
+    for (const { key, rule } of checks) {
+      const r = evaluateRateLimit(state, key, now, rule);
+      if (!r.allowed) {
+        return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(r.retryAfterMs / 1000)) };
+      }
     }
-  }
-  for (const { key } of checks) (state[key] = state[key] || []).push(now);
-  try {
-    await writeStateAtomic(state);
-  } catch (e) {
-    console.error('[rate-limit] 状态写回失败（本次放行）：', e?.message || e);
-  }
-  return { allowed: true, retryAfterSec: 0 };
+    for (const { key } of checks) (state[key] = state[key] || []).push(now);
+    try {
+      await writeStateAtomic(state);
+    } catch (e) {
+      console.error('[rate-limit] 状态写回失败（本次放行）：', e?.message || e);
+    }
+    return { allowed: true, retryAfterSec: 0 };
+  });
 }

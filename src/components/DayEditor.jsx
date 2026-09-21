@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, CalendarDays, Check } from 'lucide-react';
-import { saveSchedule, updateSchedule, deleteScheduleHistory } from '../lib/storage';
+import { saveSchedule, saveScheduleRecord, deleteScheduleHistory } from '../lib/storage';
 import { validateScheduleRows, normalizeHHMM, splitTimeRange, findScheduleConflicts, formatConflictsText } from '../lib/editing';
 import { dayString } from '../lib/export';
+import { DEFAULT_REMINDER_MIN, missedStartedReminders } from '../lib/reminders';
 import { Button } from './Button';
 
+// null = 跟随全局默认提前量（DEFAULT_REMINDER_MIN）；显式 0 = 明确不提醒
 const REMINDER_OPTIONS = [
-  { value: null, label: '不提醒' },
+  { value: null, label: `默认（提前 ${DEFAULT_REMINDER_MIN} 分钟）` },
+  { value: 0, label: '不提醒' },
   { value: 5, label: '提前 5 分钟' },
   { value: 10, label: '提前 10 分钟' },
   { value: 15, label: '提前 15 分钟' },
@@ -71,18 +74,23 @@ export default function DayEditor({ day, record, onSaved, onDeleted, notify }) {
       : scheduleData.map((item, i) => ({
           id: i, text: item.title, type: 'daily', status: '(0/1)', done: false, constraint: '',
         }));
+    // A5：含「已开始且提醒已错过补发宽限窗」的时段时，保存 toast 附带一句本次不提醒
+    const startedNote = missedStartedReminders(scheduleData, dayString(day)).length
+      ? ' · 该时段已开始，本次不提醒'
+      : '';
 
     if (record) {
-      updateSchedule(record.id, { scheduleData, taskData, summary: rows.map(r => r.title.trim()).join('、') });
-      notify('已保存当天安排');
+      // rows 加载自 record prop，属主即 record.id；写操作一律走带属主守卫的漏斗（架构硬约束）
+      saveScheduleRecord(record.id, { scheduleData, taskData, summary: rows.map(r => r.title.trim()).join('、') }, record.id);
+      notify(`已保存当天安排${startedNote}`);
     } else {
       saveSchedule({
-        header: { title: '当日安排' },
+        header: { title: '当日安排', kind: 'manual' },
         summary: rows.map(r => r.title.trim()).join('、'),
         scheduleData,
         taskData,
       }, dayString(day));
-      notify('已创建当天安排');
+      notify(`已创建当天安排${startedNote}`);
     }
     onSaved();
   };
@@ -140,6 +148,7 @@ export default function DayEditor({ day, record, onSaved, onDeleted, notify }) {
             <select
               value={row.reminderMin ?? ''}
               onChange={e => updateRow(i, { reminderMin: e.target.value === '' ? null : Number(e.target.value) })}
+              title="提醒仅在页面打开时送达（30 分钟内回到页面会补发）"
               style={{ ...inputStyle, width: 'auto', minWidth: '8rem' }}>
               {REMINDER_OPTIONS.map(opt => (
                 <option key={String(opt.value)} value={opt.value ?? ''}>{opt.label}</option>
@@ -148,6 +157,10 @@ export default function DayEditor({ day, record, onSaved, onDeleted, notify }) {
           </div>
         </div>
       ))}
+
+      <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
+        提醒仅在页面打开时送达（30 分钟内回到页面会补发），页面关闭或后台期间不会触发。
+      </div>
 
       {error && <div style={{ color: 'var(--accent-danger, #b86848)', fontSize: '0.8125rem' }}>{error}</div>}
 

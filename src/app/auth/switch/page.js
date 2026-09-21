@@ -110,7 +110,7 @@ export default function SwitchAccountPage() {
               <button
                 onClick={() => signOut({ callbackUrl: '/auth/signin' })}
                 style={{
-                  width: '100%', background: 'var(--accent-gradient)', color: '#fff', border: 'none',
+                  width: '100%', background: 'var(--accent-gradient)', color: 'var(--text-inverse)', border: 'none',
                   borderRadius: '0.625rem', padding: '0.75rem 1rem', fontSize: '0.9375rem',
                   fontWeight: 600, cursor: 'pointer', marginBottom: '0.75rem',
                 }}

@@ -59,7 +59,7 @@ export async function writeJsonAtomic(filename, data) {
    第一个产生同步流量的账号认领全部存量文件，之后的账号从空桶开始。
    ============================================ */
 
-function userDir(userId) {
+export function userDir(userId) {  // 导出供同步路由做 per-bucket 读改写锁的 key
   // userId 来自 NextAuth（randomUUID），仍做一次白名单过滤防路径注入
   const safe = String(userId).replace(/[^a-zA-Z0-9_-]/g, '');
   return path.join(SYNC_DIR, 'u', safe);

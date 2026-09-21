@@ -101,7 +101,7 @@ export default async function DownloadPage() {
               </p>
               <a href={buildDownloadHref(meta.path)} style={{
                 ...jumpButton,
-                background: 'var(--accent-gradient)', color: '#fff', marginBottom: '0.875rem',
+                background: 'var(--accent-gradient)', color: 'var(--text-inverse)', marginBottom: '0.875rem',
               }}>
                 下载安装包（.exe）
               </a>
@@ -159,6 +159,40 @@ export default async function DownloadPage() {
           )}
         </div>
 
+        {/* Agent 接入（MCP / 命令行）：让用户的 AI Agent 直接控制日程；Electron 壳内不显示 */}
+        {!desktop && (
+        <div className={`animate-fade-in-up stagger-3`} style={card}>
+          <p style={kicker}>Agent 接入 · MCP / 命令行</p>
+          <h2 style={cardTitle}>让 AI 助手直接管理你的日程</h2>
+          <p style={{ ...muted, marginBottom: '0.875rem' }}>
+            把日程志接进 ZCode、Claude 等 Agent：查日程、打卡、加任务、AI 生成安排，
+            数据与网页 / App 实时同步。
+          </p>
+          <pre style={{
+            background: 'var(--bg-card)', color: 'var(--text-primary)',
+            border: '1px solid var(--border-color)', borderRadius: '0.625rem',
+            padding: '0.875rem 1rem', fontSize: '0.75rem', lineHeight: 1.8,
+            overflowX: 'auto', margin: '0 0 0.875rem', fontFamily: 'var(--font-mono)',
+          }}>{`# 安装并登录（浏览器点一下授权）
+npm install -g scheduleai-cli
+scheduleai login
+scheduleai day        # 看今天的安排
+
+# Agent 的 MCP 配置（ZCode / Claude 通用）
+{
+  "mcpServers": {
+    "scheduleai": {
+      "command": "npx",
+      "args": ["-y", "-p", "scheduleai-cli", "scheduleai-mcp"]
+    }
+  }
+}`}</pre>
+          <p style={muted}>
+            token 只存本机 ~/.scheduleai/；网页版账号菜单可随时撤销设备登录。
+          </p>
+        </div>
+        )}
+
         {/* 跳转按钮：直接进网页版 */}
         <div className={`animate-fade-in-up ${desktop ? 'stagger-2' : 'stagger-3'}`} style={{ marginTop: '0.5rem' }}>
           <a href="/" style={{
@@ -169,7 +203,7 @@ export default async function DownloadPage() {
             跳转网页版，立即使用 →
           </a>
           <p style={{ ...muted, textAlign: 'center', marginTop: '0.75rem' }}>
-            不想装客户端？网页版功能一致，登录后数据自动同步。
+            不想装客户端？网页版登录后数据自动同步；但提醒仅页面打开时送达、不支持断网离线打开，也没有桌面小组件。
           </p>
         </div>
       </div>

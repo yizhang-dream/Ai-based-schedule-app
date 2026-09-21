@@ -12,7 +12,11 @@ function SignInForm() {
   const [busy, setBusy] = useState(false);
   const [rateLimited, setRateLimited] = useState(false);
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/';
+  // 桌面壳内（UA 含 Electron）：邮箱登录的 callbackUrl 指向接力页——邮件链接在浏览器验证后
+  // 自动经 scheduleai:// 唤起桌面壳完成登录（否则会话落在浏览器，桌面应用永远登不进）
+  const inShell = typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent);
+  const callbackUrl = searchParams.get('callbackUrl')
+    || (inShell ? '/auth/desktop-handoff' : '/');
   const error = searchParams.get('error');
 
   useEffect(() => { getProviders().then(setProviders); }, []);
@@ -73,7 +77,7 @@ function SignInForm() {
             onClick={() => signIn('github', { callbackUrl })}
             style={{
               width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-              background: 'var(--accent-gradient)', color: '#fff', border: 'none',
+              background: 'var(--accent-gradient)', color: 'var(--text-inverse)', border: 'none',
               borderRadius: '0.625rem', padding: '0.75rem 1rem', fontSize: '0.9375rem',
               fontWeight: 600, cursor: 'pointer', marginBottom: '1rem',
             }}
@@ -121,6 +125,10 @@ function SignInForm() {
                 发送太频繁，请稍后再试。
               </p>
             )}
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', lineHeight: 1.5, margin: '0.75rem 0 0' }}>
+              桌面端：提交邮箱后，点击邮件里的链接，桌面应用会自动完成登录（若系统询问，选择「打开 Schedule AI」）。
+              若 GitHub 按钮点击后无响应，多为本机网络访问不了 GitHub，请走邮箱登录。
+            </p>
           </form>
         )}
 
